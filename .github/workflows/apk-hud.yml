@@ -164,7 +164,16 @@ jobs:
               }
               std::optional<EdgeScope> edge; // (the parts below at the top or the bottom of the picture)
           """)
+          a='src/gt4r/app/app.cpp'; d='src/gt4r/app/device_test.cpp'
+          # Android: the light picture, whatever the saved settings say.
+          sub(d,'int App::msaa() const {\n','int App::msaa() const {\n#ifdef __ANDROID__\n    return 1;\n#endif\n')
+          sub(d,'settings::CarDetail App::car_detail() const {\n','settings::CarDetail App::car_detail() const {\n#ifdef __ANDROID__\n    return settings::CarDetail::Original;\n#endif\n')
+          sub(d,'    return s;\n}\n\nbool App::smaller_smoke() const {\n','#ifdef __ANDROID__\n    s.lighting_shading = L::Original, s.ray_tracing = R::Off;\n#endif\n    return s;\n}\n\nbool App::smaller_smoke() const {\n#ifdef __ANDROID__\n    return true;\n#endif\n')
           EOF
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: kunci-apk-hud
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
