@@ -169,6 +169,27 @@ jobs:
           sub(d,'int App::msaa() const {\n','int App::msaa() const {\n#ifdef __ANDROID__\n    return 1;\n#endif\n')
           sub(d,'settings::CarDetail App::car_detail() const {\n','settings::CarDetail App::car_detail() const {\n#ifdef __ANDROID__\n    return settings::CarDetail::Original;\n#endif\n')
           sub(d,'    return s;\n}\n\nbool App::smaller_smoke() const {\n','#ifdef __ANDROID__\n    s.lighting_shading = L::Original, s.ray_tracing = R::Off;\n#endif\n    return s;\n}\n\nbool App::smaller_smoke() const {\n#ifdef __ANDROID__\n    return true;\n#endif\n')
+          # Trace as joined lines, and a wheel that turns (without the game's steering-display option).
+          sub(c,"""    for (size_t i = 0; i < ir_trace.size(); ++i) {
+                  const float x = cx - 106 + float(i);
+                  quad(x, y + 40 - 36 * ir_trace[i].first, 1.5f, 2, 40, 220, 80, o);
+                  quad(x, y + 40 - 36 * ir_trace[i].second, 1.5f, 2, 235, 50, 50, o);
+              }
+          ""","""    auto join = [&](float x, float v0, float v1, u8 red, u8 green, u8 blue) {
+                  const float y0 = y + 40 - 36 * v0, y1 = y + 40 - 36 * v1;
+                  quad(x, std::min(y0, y1), 2, std::fabs(y1 - y0) + 2, red, green, blue, o);
+              };
+              for (size_t i = 1; i < ir_trace.size(); ++i) {
+                  const float x = cx - 106 + float(i);
+                  join(x, ir_trace[i - 1].first, ir_trace[i].first, 40, 220, 80);
+                  join(x, ir_trace[i - 1].second, ir_trace[i].second, 235, 50, 50);
+              }
+          """)
+          sub(c,"    quad(cx + 88 + 15 * std::sin(a) - 3,","""    for (const float spoke : {-1.5708f, 1.5708f, 3.14159f}) // the spokes turn with the wheel
+                  for (int i = 1; i <= 4; ++i)
+                      quad(cx + 88 + 3.2f * float(i) * std::sin(a + spoke) - 1.5f, y + 22 - 3.2f * float(i) * std::cos(a + spoke) - 1.5f, 3, 3, 230, 230, 230, o);
+              quad(cx + 88 + 15 * std::sin(a) - 3,""")
+          sub(r,"if (!d.steering) hud_state_.steering.reset();\n                else if","if")
           EOF
       - uses: actions/cache@v4
         with:
