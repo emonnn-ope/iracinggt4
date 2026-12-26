@@ -118,6 +118,153 @@ jobs:
           hewONuRUoeYN9t5uHQqhMu6pp4JetrkXUDJ9eWrOfs/4zua0kfzw5oAf6zsmS4uBeo5OqkHN+H8A
           AHhdJKradvCsAAHrLcKYAQCtKtiwscRn+wIAAAAABFla
           EOF
+      - name: HUD gaya ACC
+        run: |
+          python3 <<'ACC'
+          NEW=r'''void RaceHud::Impl::draw_ir(const HudState& s) {
+              const float o = std::clamp(s.opacity, 0.0f, 1.0f), side = game_area::side(), top = game_area::top();
+              const float left = 6 - side, right = 640 + side - 6, head = 6 - top, bottom = 480 + top - 6;
+              const bool touch = !s.touch_controls.empty(); // the side boxes go up, clear of the thumbs
+              const FontSpec small = font("hn_20R", 55, 1), mid = font("hn_20R", 90, 1), big = font("hn_20R", 170, 1);
+              constexpr u32 white = 0x80C8C8C8u, grey = 0x80808080u, yellow = 0x8000C0F0u, dark = 0x80101010u;
+              char b[64];
+              auto text = [&](const FontSpec& f, float x, float y, u32 color, const std::string& words, int flags = 0) {
+                  draw_text(f, x, y, flags, color, o, words);
+              };
+              auto panel = [&](float x, float y, float w, float h) { quad(x, y, w, h, 8, 10, 14, 0.72f * o); };
+              auto time = [&](s64 ms) {
+                  if (ms < 0) return std::string("--:--.---");
+                  std::snprintf(b, sizeof b, "%02d:%02d.%03d", int(ms / 60000), int(ms / 1000 % 60), int(ms % 1000));
+                  return std::string(b);
+              };
+
+              // The racing line, under the boxes.
+              const SDL_FPoint zero = to_ui(0, 0), one = to_ui(1, 1);
+              for (const HudState::Arrow& r : s.arrows) {
+                  SDL_Vertex p[4];
+                  for (int i = 0; i < 4; ++i)
+                      p[i] = vertex((r.x[i] - zero.x) / (one.x - zero.x), (r.y[i] - zero.y) / (one.y - zero.y), r.brake ? 235 : 40, r.brake ? 50 : 220, r.brake ? 50 : 80, 0.55f * o);
+                  triangles({p[0], p[1], p[3], p[3], p[1], p[2]});
+              }
+
+              // Fuel used per lap, measured at each new lap.
+              if (s.lap < ir_lap || s.lap <= 1) ir_last = ir_used = 0, ir_laps = 0, ir_fuel = s.fuel, ir_lap = s.lap;
+              else if (s.lap > ir_lap) {
+                  const float used = ir_fuel - s.fuel;
+                  if (used > 0) ir_last = used, ir_used += used, ++ir_laps; // (a refuel lap is not counted)
+                  ir_fuel = s.fuel, ir_lap = s.lap;
+              }
+              const float avg = ir_laps ? ir_used / float(ir_laps) : 0.0f;
+
+              // Top left: place, lap time, best and last, lap.
+              quad(left, head, 40, 24, 230, 230, 230, o);
+              std::snprintf(b, sizeof b, "%d", s.place);
+              text(mid, left + 20, head + 19, dark, b, kCentered);
+              panel(left, head + 24, 40, 30);
+              std::snprintf(b, sizeof b, "/%d", int(s.cars.size()));
+              text(small, left + 20, head + 44, white, b, kCentered);
+              panel(left + 42, head, 112, 24);
+              text(mid, left + 48, head + 19, white, time(s.lap_ms));
+              panel(left + 42, head + 26, 112, 28);
+              text(small, left + 48, head + 37, grey, "BEST");
+              text(small, left + 84, head + 37, white, time(s.best_ms));
+              text(small, left + 48, head + 50, grey, "LAST");
+              text(small, left + 84, head + 50, white, time(s.last_ms));
+              if (!s.no_lap) {
+                  panel(left + 156, head, 56, 24);
+                  std::snprintf(b, sizeof b, s.laps > 0 ? "%d/%d LAP" : "%d LAP", s.lap, s.laps);
+                  text(small, left + 184, head + 16, white, b, kCentered);
+              }
+
+              // Left: the cars around the shown one.
+              const float ly = touch ? 222 - top : bottom - 88;
+              for (size_t i = 0; i < s.relative.size(); ++i) {
+                  const HudState::Rel& c = s.relative[i];
+                  const float y = ly + 15 * float(i);
+                  panel(left, y, 172, 14);
+                  if (c.me) quad(left, y, 172, 14, 120, 125, 135, 0.7f * o);
+                  quad(left, y, 20, 14, 200, 30, 40, o);
+                  std::snprintf(b, sizeof b, "%d", c.place);
+                  text(small, left + 10, y + 11, white, b, kCentered);
+                  size_t n = std::min<size_t>(c.name.size(), 18); // long names are cut, between characters
+                  while (n > 0 && n < c.name.size() && (c.name[n] & 0xC0) == 0x80) --n;
+                  text(small, left + 24, y + 11, white, c.name.substr(0, n));
+                  if (!c.me) {
+                      std::snprintf(b, sizeof b, "%+.1f", c.gap);
+                      text(small, left + 142, y + 11, c.gap > 0 ? yellow : white, b);
+                  }
+              }
+
+              // Bottom middle: gear, rev bar, speed and fuel, pedal trace, steering wheel.
+              const float x = 320 - 138, y = bottom - 62;
+              panel(x, y, 34, 56);
+              text(big, x + 17, y + 44, white, s.gear < 0 ? "R" : s.gear == 0 ? "N" : std::to_string(s.gear), kCentered);
+              const float rev = std::clamp(s.rpm / std::max(1.0f, s.rev_dial), 0.0f, 1.0f);
+              panel(x + 36, y, 144, 18);
+              quad(x + 36, y, 144 * rev, 18, 240, s.shift_lamp ? 40 : 150, 20, o);
+              std::snprintf(b, sizeof b, "%d", int(s.rpm));
+              text(small, x + 40, y + 13, white, b);
+              auto cell = [&](int i, const char* label, const std::string& value) {
+                  const float cx = x + 36 + 36.5f * float(i);
+                  panel(cx, y + 20, 34.5f, 36);
+                  text(small, cx + 17, y + 31, grey, label, kCentered);
+                  text(small, cx + 17, y + 49, white, value, kCentered);
+              };
+              std::snprintf(b, sizeof b, "%d", int(std::fabs(s.speed) * (mph ? 2.23694f : 3.6f)));
+              cell(0, mph ? "MPH" : "KMH", b);
+              auto number = [&](bool known, const char* format, float v) {
+                  if (!known) return std::string("--");
+                  std::snprintf(b, sizeof b, format, v);
+                  return std::string(b);
+              };
+              cell(1, "FUEL", number(s.fuel_on, "%.0f%%", s.fuel * 100));
+              cell(2, "/LAP", number(s.fuel_on && avg > 0, "%.1f%%", avg * 100));
+              cell(3, "LAPS", number(s.fuel_on && avg > 0, "%.1f", avg > 0 ? s.fuel / avg : 0.0f));
+
+              ir_trace.push_back({s.throttle, s.brake});
+              if (ir_trace.size() > 56) ir_trace.erase(ir_trace.begin());
+              const float tx = x + 184;
+              panel(tx, y, 60, 56);
+              auto join = [&](float px, float v0, float v1, u8 red, u8 green, u8 blue) {
+                  const float y0 = y + 52 - 48 * v0, y1 = y + 52 - 48 * v1;
+                  quad(px, std::min(y0, y1), 1.5f, std::fabs(y1 - y0) + 1.5f, red, green, blue, o);
+              };
+              for (size_t i = 1; i < ir_trace.size(); ++i) {
+                  const float px = tx + 1 + float(i);
+                  join(px, ir_trace[i - 1].first, ir_trace[i].first, 40, 220, 80);
+                  join(px, ir_trace[i - 1].second, ir_trace[i].second, 235, 50, 50);
+              }
+
+              const float a = std::clamp(s.steering.value_or(0.0f), -1.0f, 1.0f) * 1.5708f;
+              const float wx = tx + 82, wy = y + 28;
+              for (int i = 0; i < 28; ++i) {
+                  const float t = float(i) * kPi / 14;
+                  quad(wx + 17 * std::cos(t) - 2, wy + 17 * std::sin(t) - 2, 4, 4, 235, 235, 235, o);
+              }
+              for (const float spoke : {-1.5708f, 1.5708f, 3.14159f})
+                  for (int i = 0; i <= 4; ++i)
+                      quad(wx + 3.5f * float(i) * std::sin(a + spoke) - 2, wy - 3.5f * float(i) * std::cos(a + spoke) - 2, 4, 4, 235, 235, 235, o);
+
+              // Right: the four tyres in the game's wear colours (grey where the race wears none).
+              const float rx = right - 70, ry = touch ? 222 - top : bottom - 88;
+              panel(rx, ry, 70, 88);
+              text(small, rx + 35, ry + 13, white, "TIRES", kCentered);
+              for (int w = 0; w < 4; ++w) { // front left, front right, rear left, rear right
+                  const u32 c = s.tires_on ? s.tire_rgb[w] : 0x808080u;
+                  quad(rx + (w % 2 ? 41.0f : 11.0f), ry + (w < 2 ? 19.0f : 52.0f), 18, 30, u8(c & 0xFF), u8(c >> 8 & 0xFF), u8(c >> 16 & 0xFF), o);
+              }
+          }
+
+          '''
+          c='src/gt4r/app/race_hud.cpp'
+          t=open(c).read()
+          i=t.index('void RaceHud::Impl::draw_ir(const HudState& s) {'); j=t.index('// The course map with the cars on it', i)
+          t=t[:i]+NEW+t[j:]
+          old='to_ui(640 + game_area::side() - 6 - w, 164 - game_area::top())'
+          assert t.count(old)==1
+          t=t.replace(old,'to_ui(6 - game_area::side(), 74 - game_area::top())')
+          open(c,'w').write(t)
+          ACC
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
