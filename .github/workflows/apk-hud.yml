@@ -231,6 +231,9 @@ jobs:
           sub(c,"text(small, x + 6, box_y + 86, white, b);","text(small, x + 6, by + 100, white, b);")
           sub(c,"text(small, x + 72, box_y + 86, white, time(s.lap_ms));","text(small, x + 72, by + 100, white, time(s.lap_ms));")
           sub(c,"140 - game_area::top()","154 - game_area::top()")
+          # A smaller map, a little lower.
+          sub(c,"const float k = 0.75f, w","const float k = 0.55f, w")
+          sub(c,"154 - game_area::top()","164 - game_area::top()")
           EOF
       - uses: actions/cache@v4
         with:
