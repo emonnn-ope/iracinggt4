@@ -202,6 +202,35 @@ jobs:
 
               // Relative box, with the lap and times under it.
           """)
+          # Relative box with each car's name, a wider box, and the map moved below it.
+          sub(h,"        float gap = 0; // seconds: + ahead on the road, - behind\n","        float gap = 0; // seconds: + ahead on the road, - behind\n        std::string name; // the car\n")
+          sub(r,"i == target ? 0.0f : ahead ? t : -t});","i == target ? 0.0f : ahead ? t : -t, world_->car_short_name(i)});")
+          sub(c,"const float x = right - 160;","const float x = right - 200;")
+          sub(c,"quad(x, box_y - 18, 160, 108,","quad(x, box_y - 18, 200, 108,")
+          sub(c,"quad(x, ry - 11, 160, 14,","quad(x, ry - 11, 200, 14,")
+          sub(c,"""        std::snprintf(b, sizeof b, "P%d  %s", c.place, c.me ? "YOU" : "CPU");
+                  text(small, x + 6, ry, white, b);
+          ""","""        std::snprintf(b, sizeof b, "P%d", c.place);
+                  text(small, x + 6, ry, white, b);
+                  size_t n = std::min<size_t>(c.name.size(), 22); // long names are cut, between characters
+                  while (n > 0 && n < c.name.size() && (c.name[n] & 0xC0) == 0x80) --n;
+                  text(small, x + 32, ry, white, c.name.substr(0, n));
+          """)
+          sub(c,"text(small, x + 122, ry, white, b);","text(small, x + 164, ry, white, b);")
+          sub(c,"110 - game_area::top()","140 - game_area::top()")
+          # Six rows: the box is always filled, down to the last place.
+          sub(r,"""            const size_t first = me > 2 ? me - 2 : 0;
+                      for (size_t k = first; k < order.size() && k < first + 5; ++k) {
+          ""","""            const size_t rows = 6, spare = order.size() > rows ? order.size() - rows : 0;
+                      const size_t first = std::min(me > 3 ? me - 3 : size_t(0), spare);
+                      for (size_t k = first; k < order.size() && k < first + rows; ++k) {
+          """)
+          sub(c,"quad(x, box_y - 18, 200, 108,","const float by = touch ? box_y : box_y - 16; // room for six rows\n    quad(x, by - 18, 200, 122,")
+          sub(c,"""text(small, x + 6, box_y - 3, yellow, "RELATIVE");""","""text(small, x + 6, by - 3, yellow, "RELATIVE");""")
+          sub(c,"const float ry = box_y + 14 + 14 * float(i);","const float ry = by + 14 + 14 * float(i);")
+          sub(c,"text(small, x + 6, box_y + 86, white, b);","text(small, x + 6, by + 100, white, b);")
+          sub(c,"text(small, x + 72, box_y + 86, white, time(s.lap_ms));","text(small, x + 72, by + 100, white, time(s.lap_ms));")
+          sub(c,"140 - game_area::top()","154 - game_area::top()")
           EOF
       - uses: actions/cache@v4
         with:
