@@ -190,6 +190,18 @@ jobs:
                       quad(cx + 88 + 3.2f * float(i) * std::sin(a + spoke) - 1.5f, y + 22 - 3.2f * float(i) * std::cos(a + spoke) - 1.5f, 3, 3, 230, 230, 230, o);
               quad(cx + 88 + 15 * std::sin(a) - 3,""")
           sub(r,"if (!d.steering) hud_state_.steering.reset();\n                else if","if")
+          # Tyre box: the four wheels in the game's wear colours (grey where the race wears no tyres).
+          sub(c,"    // Relative box, with the lap and times under it.\n","""    // Tyre box: by the fuel box.
+              const float ty = touch ? box_y + 96 : box_y - 66;
+              quad(left, ty, 70, 60, 10, 12, 16, 0.75f * o);
+              text(small, left + 35, ty + 13, yellow, "TIRES", kCentered);
+              for (int w = 0; w < 4; ++w) { // front left, front right, rear left, rear right
+                  const u32 c = s.tires_on ? s.tire_rgb[w] : 0x808080u;
+                  quad(left + (w % 2 ? 41.0f : 17.0f), ty + (w < 2 ? 18.0f : 39.0f), 12, 17, u8(c & 0xFF), u8(c >> 8 & 0xFF), u8(c >> 16 & 0xFF), o);
+              }
+
+              // Relative box, with the lap and times under it.
+          """)
           EOF
       - uses: actions/cache@v4
         with:
