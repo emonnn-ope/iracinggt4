@@ -234,23 +234,67 @@ jobs:
           # A smaller map, a little lower.
           sub(c,"const float k = 0.75f, w","const float k = 0.55f, w")
           sub(c,"154 - game_area::top()","164 - game_area::top()")
-          EOF
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: kunci-apk-hud
-      - uses: actions/setup-java@v4
-        with:
-          distribution: zulu
-          java-version: 21
-      - name: NDK, CMake, SDL
-        run: |
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
-          android/fetch-sdl.sh
-      - name: Build APK
-        working-directory: android
-        run: ./gradlew --no-daemon assembleDebug -Pabis=arm64-v8a
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gt4r-hud-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          # Racing line: arrows on the road along the computer drivers' main line, red where it brakes.
+          sub(h,"    std::vector<Rel> relative;\n","""    std::vector<Rel> relative;
+              struct Arrow {
+                  float x[4], y[4]; // back left, tip, back right, notch (UI coordinates)
+                  bool brake = false;
+              };
+              std::vector<Arrow> arrows;
+          """)
+          sub(r,"        h.relative.clear();\n","        h.arrows = arrows_;\n        h.relative.clear();\n")
+          sub(r,"    const std::vector<OnlineRaceUi::Label>& labels() const { return labels_; }\n","""    const std::vector<OnlineRaceUi::Label>& labels() const { return labels_; }
+
+              struct LineSample {
+                  float x, y, z; // course space
+                  bool brake;
+              };
+              std::vector<LineSample> race_line_;
+              std::vector<HudState::Arrow> arrows_;
+
+              // The main line every 3 m, and where a car following it has to brake.
+              void load_race_line(const sim::ai::CourseLines& lines) {
+                  race_line_.clear();
+                  const int k = sim::ai::CourseLines::kMain;
+                  const std::vector<sim::ai::LinePoint>& p = lines.line(k);
+                  if (p.size() < 2 || lines.lap() <= 3) return;
+                  int hint = 0;
+                  for (float s = 0; s < lines.lap(); s += 3.0f) {
+                      while (hint + 1 < int(p.size()) && p[size_t(hint + 1)].dist <= s) ++hint;
+                      float x = 0, y = 0, height = 0;
+                      if (lines.evaluate(k, hint, s, x, y, height)) race_line_.push_back({x, height, -y, false});
+                  }
+                  const size_t n = race_line_.size();
+                  if (n < 8) return race_line_.clear();
+                  std::vector<float> top(n), v(n);
+                  for (size_t i = 0; i < n; ++i) { // the speed each bend allows
+                      const LineSample &a = race_line_[(i + n - 3) % n], &b = race_line_[i], &c = race_line_[(i + 3) % n];
+                      const float ux = b.x - a.x, uz = b.z - a.z, wx = c.x - b.x, wz = c.z - b.z;
+                      const float turn = std::fabs(std::atan2(ux * wz - uz * wx, ux * wx + uz * wz));
+                      const float length = 0.5f * (std::sqrt(ux * ux + uz * uz) + std::sqrt(wx * wx + wz * wz));
+                      top[i] = turn > 0.001f ? std::min(90.0f, std::sqrt(13.0f * length / turn)) : 90.0f;
+                  }
+                  v = top;
+                  for (size_t j = 2 * n; j-- > 0;) { // braking into them
+                      const size_t i = j % n;
+                      v[i] = std::min(v[i], std::sqrt(v[(i + 1) % n] * v[(i + 1) % n] + 2 * 9.0f * 3.0f));
+                  }
+                  for (size_t i = 0; i < n; ++i) race_line_[i].brake = v[i] > v[(i + 1) % n] + 0.05f;
+              }
+
+              // The arrows ahead of the shown car, as this frame's camera sees them.
+              void make_arrows(const race::CarState& me, const race::ViewPose& pose, const SDL_FRect& rect) {
+                  arrows_.clear();
+                  const size_t n = race_line_.size();
+                  if (n == 0) return;
+                  size_t near = 0;
+                  float best = 1e12f;
+                  for (size_t i = 0; i < n; ++i) {
+                      const float dx = race_line_[i].x - me.position.x, dy = race_line_[i].y - me.position.y, dz = race_line_[i].z - me.position.z;
+                      const float d = dx * dx + dy * dy + dz * dz;
+                      if (d < best) best = d, near = i;
+                  }
+                  if (best > 30.0f * 30.0f) return; // far off the line
+                  const float ty = std::tan(pose.fovy(rect.w / std::max(rect.h, 1.0f)) * 0.5f), tx = ty * rect.w / std::max(rect.h, 1.0f);
+                  for (size_t step = 2; step < 30; step += 2) { // 6 m to 87 m ahead
+   
