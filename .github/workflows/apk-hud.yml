@@ -138,15 +138,6 @@ jobs:
                   return std::string(b);
               };
 
-              // The racing line, under the boxes.
-              const SDL_FPoint zero = to_ui(0, 0), one = to_ui(1, 1);
-              for (const HudState::Arrow& r : s.arrows) {
-                  SDL_Vertex p[4];
-                  for (int i = 0; i < 4; ++i)
-                      p[i] = vertex((r.x[i] - zero.x) / (one.x - zero.x), (r.y[i] - zero.y) / (one.y - zero.y), r.brake ? 235 : 40, r.brake ? 50 : 220, r.brake ? 50 : 80, 0.55f * o);
-                  triangles({p[0], p[1], p[3], p[3], p[1], p[2]});
-              }
-
               // Fuel used per lap, measured at each new lap.
               if (s.lap < ir_lap || s.lap <= 1) ir_last = ir_used = 0, ir_laps = 0, ir_fuel = s.fuel, ir_lap = s.lap;
               else if (s.lap > ir_lap) {
@@ -264,6 +255,12 @@ jobs:
           assert t.count(old)==1
           t=t.replace(old,'to_ui(6 - game_area::side(), 74 - game_area::top())')
           open(c,'w').write(t)
+          # No racing line: the arrows are never made.
+          r='src/gt4r/app/screen_race.cpp'
+          t=open(r).read()
+          old='if (size_t(focus()) < cars.size()) make_arrows(cars[size_t(focus())], pose, rect);'
+          assert t.count(old)==1
+          open(r,'w').write(t.replace(old,''))
           ACC
       - uses: actions/cache@v4
         with:
