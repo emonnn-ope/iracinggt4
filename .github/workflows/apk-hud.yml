@@ -244,6 +244,39 @@ jobs:
                   const u32 c = s.tires_on ? s.tire_rgb[w] : 0x808080u;
                   quad(rx + (w % 2 ? 41.0f : 11.0f), ry + (w < 2 ? 19.0f : 52.0f), 18, 30, u8(c & 0xFF), u8(c >> 8 & 0xFF), u8(c >> 16 & 0xFF), o);
               }
+
+              // Radar (top middle): the cars within 12 m, the shown car's nose up; shown only while one is near.
+              if (!s.radar.empty()) {
+                  const float cx = 320, cy = head + 56, R = 50, m = R / 12.0f;
+                  auto fan = [&](float radius, float from, float to, u8 red, u8 green, u8 blue, float inner, float outer) {
+                      const int n = 24;
+                      for (int i = 0; i < n; ++i) {
+                          const float t0 = from + (to - from) * float(i) / n, t1 = from + (to - from) * float(i + 1) / n;
+                          triangles({vertex(cx, cy, red, green, blue, inner * o),
+                                     vertex(cx + radius * std::sin(t0), cy - radius * std::cos(t0), red, green, blue, outer * o),
+                                     vertex(cx + radius * std::sin(t1), cy - radius * std::cos(t1), red, green, blue, outer * o)});
+                      }
+                  };
+                  fan(R, 0, 2 * kPi, 8, 10, 14, 0.8f, 0.6f);
+                  for (const float side_of : {-1.0f, 1.0f}) // orange toward a car alongside
+                      for (const HudState::Blip& c : s.radar)
+                          if (c.x * side_of > 1.0f && std::fabs(c.x) < 6.0f && std::fabs(c.z) < 5.0f) {
+                              const float mid = side_of * kPi / 2;
+                              fan(R, mid - 0.85f, mid + 0.85f, 255, 110, 20, 0.95f, 0.15f);
+                              break;
+                          }
+                  for (const float ring : {R, R * 0.55f})
+                      for (int i = 0; i < 64; ++i) {
+                          const float t = float(i) * kPi / 32;
+                          quad(cx + ring * std::cos(t) - 0.6f, cy + ring * std::sin(t) - 0.6f, 1.2f, 1.2f, 130, 130, 130, 0.7f * o);
+                      }
+                  quad(cx - R, cy - 0.5f, 2 * R, 1, 140, 140, 140, 0.6f * o);
+                  quad(cx - 0.5f, cy - R, 1, 2 * R, 140, 140, 140, 0.6f * o);
+                  const float w = 1.9f * m, l = 4.5f * m;
+                  quad(cx - w / 2, cy - l / 2, w, l, 245, 245, 245, o); // the shown car
+                  for (const HudState::Blip& c : s.radar)
+                      if (c.x * c.x + c.z * c.z < 11.0f * 11.0f) quad(cx + c.x * m - w / 2, cy - c.z * m - l / 2, w, l, 190, 190, 195, o);
+              }
           }
 
           '''
@@ -255,30 +288,5 @@ jobs:
           assert t.count(old)==1
           t=t.replace(old,'to_ui(6 - game_area::side(), 74 - game_area::top())')
           open(c,'w').write(t)
-          # No racing line: the arrows are never made.
-          r='src/gt4r/app/screen_race.cpp'
-          t=open(r).read()
-          old='if (size_t(focus()) < cars.size()) make_arrows(cars[size_t(focus())], pose, rect);'
-          assert t.count(old)==1
-          open(r,'w').write(t.replace(old,''))
-          ACC
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: kunci-apk-hud
-      - uses: actions/setup-java@v4
-        with:
-          distribution: zulu
-          java-version: 21
-      - name: NDK, CMake, SDL
-        run: |
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
-          android/fetch-sdl.sh
-      - name: Build APK
-        working-directory: android
-        run: ./gradlew --no-daemon assembleDebug -Pabis=arm64-v8a
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gt4r-hud-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-# SELESAI
+          # The radar's cars: each near car's place in the shown car's own axes.
+          h='src/
