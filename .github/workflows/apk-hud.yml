@@ -175,7 +175,6 @@ jobs:
                       impl_->draw_menu_text("hm_16", 1, x + 45, y + 64, gt3r::text::HAlign::Center, 0x80C8C8C8u, o, title, 84);
                       impl_->draw_menu_text("hm_16", 1, x + 45, y + 76, gt3r::text::HAlign::Center, 0x80909090u, o, sub_title, 84);
                   };
-                  if (s.flag_green) flag(275, 118, 20, 190, 60, "Start", "Green Flag");
                   if (s.flag_finish) {
                       const float o = std::clamp(s.opacity, 0.0f, 1.0f), x = 70, y = 36;
                       impl_->quad(x, y, 90, 80, 245, 245, 245, 0.95f * o);
@@ -193,6 +192,8 @@ jobs:
                   else if (s.flag_yellow) flag(70, 36, 240, 200, 0, "Caution", "Yellow Flag");
           """)
           print("MOD OK")
+          # hapus racing line
+          sub(r,"        h.arrows = arrows_;\n","")
           PY
       - uses: actions/cache@v4
         with:
