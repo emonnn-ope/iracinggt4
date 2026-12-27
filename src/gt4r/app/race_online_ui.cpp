@@ -58,7 +58,7 @@ void OnlineRaceUi::draw_race(Ui& ui, const net::NetRace& net, const std::vector<
         std::string line = std::to_string(k + 1) + "  " + Ui::elide(c.player, 92) + (by_place[k] < net.seats().size() ? std::string("  ") + char('A' + std::min<size_t>(net.seats()[by_place[k]], 25)) : std::string());
         if (c.retired) line += "  out";
         else if (c.finished) line += "  finished";
-        else if (const std::string why = c.ghost ? c.ghost_reason : ""; !why.empty() && why != "the start" && why != "finished") line += why.rfind("round trip", 0) == 0 ? "  (slow link)" : "  (" + why + ")";
+        else if (const std::string why = c.ghost ? c.ghost_reason : ""; !why.empty() && why != "the start" && why != "finished" && !(net.watching() && why == "no state yet")) line += why.rfind("round trip", 0) == 0 ? "  (slow link)" : "  (" + why + ")";
         shadowed(ui, ui.width() - 8 - Ui::text_width(line), y, line, color);
         y += 12;
     }
@@ -71,31 +71,28 @@ void OnlineRaceUi::draw_race(Ui& ui, const net::NetRace& net, const std::vector<
     }
 }
 
+void OnlineRaceUi::draw_watching(Ui& ui, const net::NetRace& net, size_t car, bool tv) {
+    if (net.phase() != net::NetRace::Phase::Racing || !hints_) return;
+    const std::vector<net::NetRace::Standing> cars = net.standings();
+    if (car >= cars.size()) return;
+    const std::string line = Ui::expand_prompts("Watching " + Ui::elide(cars[car].player, 140) + "    {L1}/{R1}: car   {Cross}: " + (tv ? "chase view" : "TV view") + "   {Square}: hide   {Start}: leave");
+    const float w = Ui::text_width(line) + 20;
+    ui.fill_round((ui.width() - w) / 2, Ui::kHeight - 21, w, 17, 4, Color{0, 0, 0, 140});
+    ui.text_center(Ui::kHeight - 18, line, colors::kText);
+}
+
 void OnlineRaceUi::draw_waiting(Ui& ui, const net::NetRace& net) {
     if (net.phase() == net::NetRace::Phase::Racing || net.phase() == net::NetRace::Phase::Over || (net.phase() == net::NetRace::Phase::Ready && net.start_in() < 0.3)) return;
-    const char* text = net.phase() == net::NetRace::Phase::Loading ? "Waiting for the other players..." : "Everyone is here.";
+    const char* text = net.watching() ? "Joining the race..." : net.phase() == net::NetRace::Phase::Loading ? "Waiting for the other players..." : "Everyone is here.";
     const float w = Ui::text_width(text) + 24;
     ui.fill_round((ui.width() - w) / 2, 250, w, 20, 5, Color{0, 0, 0, 160});
     ui.text_center(254, text, colors::kText);
 }
 
-void OnlineRaceUi::draw_pause(Ui& ui, bool host, bool leaving) {
-    const float w = 340, h = 84, x = (ui.width() - w) / 2, y = 130;
-    ui.fill_round(x, y, w, h, 6, Color{12, 14, 20, 225});
-    ui.frame_round(x, y, w, h, 6, 1, colors::kOutline);
-    ui.text_center(y + 10, "The race goes on", colors::kAccent);
-    if (leaving) {
-        ui.text_center(y + 30, host ? "Leave the race? The others race on; the lobby stays." : "Leave the race? The lobby stays.", colors::kText);
-        ui.text_center(y + 58, "{Cross}: leave   {Triangle}: race on", colors::kDim);
-    } else {
-        ui.text_center(y + 30, "It stops for nobody: the car rolls on without you.", colors::kDim);
-        ui.text_center(y + 58, "{Start}: race on   {Square}: leave the race", colors::kDim);
-    }
-}
-
 void OnlineRaceUi::draw_results_hint(Ui& ui, const net::NetRace& net, bool host) {
     std::string line;
-    if (net.lost()) line = "The connection was lost.   {Cross}: back to the menus";
+    if (net.watching()) line = "The race is over.   {Cross}: back to the lobby list";
+    else if (net.lost()) line = "The connection was lost.   {Cross}: back to the menus";
     else if (net.all_done()) line = host ? "{Cross}: everyone back to the lobby" : "The host takes everyone back to the lobby.   {Cross}: wait in the menus";
     else line = "Still racing: " + racing_names(net) + (host ? "   {Square}: end the race now" : "   {Cross}: wait in the menus");
     ui.fill(0, Ui::kHeight - 18, ui.width(), 18, Color{0, 0, 0, 170});

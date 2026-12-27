@@ -1,6 +1,6 @@
 # VR headsets (Meta Quest, PC VR)
 
-GT4 SpecII Revisited runs in a VR headset through the shared engine's OpenXR layer (`engine/gt3r/src/xr`, its
+GT4 R-Spec runs in a VR headset through the shared engine's OpenXR layer (`engine/gt3r/src/xr`, its
 `docs/dev/VR.md` has the session, the swapchains, the colours, the controllers and the runtimes in detail). The game's
 menus, movies, replays and the app's own pages show on a large virtual screen in front of the player; while the player
 drives, the race is drawn in stereo from the tracked head, with the race's display on a panel in front of the car.

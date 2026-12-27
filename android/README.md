@@ -1,9 +1,9 @@
 # Android build
 
-On the `ReSpecII` branch, the release app is named **GT4 SpecII Revisited** and uses application ID
+On the `ReSpecII` branch, the release app is named **GT4 R-Spec** and uses application ID
 `org.gt4revisited.gt4r.specii`; it installs beside the separate GT4 Revisited app with separate saves and settings.
 
-GT4 SpecII Revisited for Android phones and tablets: one APK for arm64-v8a and x86_64, Android 7.0
+GT4 R-Spec for Android phones and tablets: one APK for arm64-v8a and x86_64, Android 7.0
 (API 24) and later, with a Vulkan driver.
 
 Requirements: the Android SDK with NDK 27.0.12077973 (the version `app/build.gradle` pins) and
@@ -39,8 +39,8 @@ What the app is made of:
   (a documents provider), the display's cutout and corners. `GT4Activity` is the app's own
   activity on top of it. The engine's Java reads its resources through `org.gt3revisited.gt3r.R`,
   so that is the Gradle `namespace`; the app's own identity is its application id,
-  `org.gt4revisited.gt4r.specii`, its name "GT4 SpecII Revisited" and its icon (`packaging/make_icon.py`). A
-  debug build is a second app beside it: `org.gt4revisited.gt4r.specii.debug`, "GT4 SpecII Revisited Debug" in the
+  `org.gt4revisited.gt4r.specii`, its name "GT4 R-Spec" and its icon (`packaging/make_icon.py`). A
+  debug build is a second app beside it: `org.gt4revisited.gt4r.specii.debug`, "GT4 R-Spec Debug" in the
   launcher and the Files app (`app/src/debug/res`), with its own storage.
 - The version comes from the top-level `CMakeLists.txt`: versionName `x.y.z`, versionCode
   `x*10000 + y*100 + z`.
@@ -68,7 +68,7 @@ so the CPU's clocks are raised when frames run late and lowered when they have t
 by this system".
 
 The user data folder (settings, saves, mods, screenshots, `gt4r.log`) is the app's own storage;
-the Files app shows it as "GT4 SpecII Revisited".
+the Files app shows it as "GT4 R-Spec".
 
 ## Testing on a device or the emulator
 

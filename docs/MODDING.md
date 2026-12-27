@@ -1,6 +1,6 @@
 # Modding
 
-GT4 SpecII Revisited reads every file through a layered file system: **the enabled mods, highest priority first, then the
+GT4 R-Spec reads every file through a layered file system: **the enabled mods, highest priority first, then the
 disc**. A mod can replace a file of the disc or add new ones without touching the disc image. On top of plain file
 replacement, the game reads text files for new cars, makers, wheels, courses and events.
 
@@ -12,16 +12,17 @@ different is how *this* game reads it.
 | Kind of mod | Folder in the mod | Section |
 |---|---|---|
 | Replaced or added disc files | `files/` | [Replacing disc files](#replacing-disc-files) |
+| Car sounds, turbo and other race effects | `files/sound/` | [Sound packs](#sound-packs) |
 | Texture packs | `textures/` | [Texture packs](#texture-packs) |
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
+| Liveries and paint colors | `liveries/` | [Liveries](#liveries) |
 | New makers and dealers | `makers/` | [Mod makers](#mod-makers) |
 | New wheels at GT Auto | `wheels/` | [Mod wheels](#mod-wheels) |
 | New courses | `courses/` (and `files/crs/`) | [Mod courses](#mod-courses) |
 | New Gran Turismo mode events | `events/` | [Mod events](#mod-events) |
 
-Not read by this game yet: mod **liveries** (the Mods page says so on a mod that has them), mod **paint colour** files
-(`liveries/*.ini`), **menu music** recordings, and **electric** cars. See [What is not supported yet](#what-is-not-supported-yet).
+Not read by this game yet: **menu music** recordings and **electric** cars. See [What is not supported yet](#what-is-not-supported-yet).
 
 ---
 
@@ -54,6 +55,8 @@ mods/
     replacements/   <- a PCSX2 texture pack's pictures
     cars/
       my_coupe_26.ini
+    liveries/
+      red_stripes/     <- livery.ini and its pictures
     makers/
       voltra.ini
     wheels/
@@ -101,6 +104,65 @@ gt4tool tex game.iso piece/tuner_logo/ac.img work/png/
 
 `ls` lists a folder of the disc, `extract` copies files out, and `tex` turns a picture file into PNGs to look at. For
 pictures, a texture pack (below) is far easier: plain PNGs at any size, no PS2 formats.
+
+---
+
+## Sound packs
+
+A car's engine and exhaust are two banks of short loops, each recorded at steady revs. The game speeds the loops up and
+down with the revs and crossfades between neighbours ([formats/sound.md](formats/sound.md) "A car's sounds").
+`tools/soundpack.py` makes the banks from WAV files. It needs Python 3.9 or newer and ffmpeg.
+
+| Sound | File in `files/` | Changes |
+|---|---|---|
+| Engine | `sound/engine/<number>` | the cars with that number |
+| Exhaust | `sound/normal0..3/<number>` and `sound/turbo0..3/<number>` | the cars with that number |
+| Turbo spool, gearbox whine, backfires | `sound/gt4race2.ins`, programs 11, 12, 0 and 5 | every car |
+| Blow-off, nitrous | `sound/gt4race.ins`, programs 1 and 33 | every car |
+
+Always use `sound/`, on Spec II too: the disc keeps these files in `carsound/` and `sound_gt/`, but the game asks for
+them in `sound/`.
+
+**A car's own sound.** Put the loops in two folders, each file's name ending in its revs (`exhaust_03000.wav`):
+
+```text
+my_sound/
+  engine/    engine_00900.wav   engine_02000.wav   ...
+  exhaust/   exhaust_00900.wav  exhaust_02000.wav  ...
+```
+```bash
+python3 tools/soundpack.py build my_sound mods/my_mod --id 61234 --fade 40
+```
+
+`--fade` blends each loop's end into its start (milliseconds); leave it out for loops that repeat cleanly. Then name the
+number in the car's file:
+
+```ini
+[powertrain]
+sound_id = 61234
+```
+
+- A number the disc lacks touches no other car (the highest on the Spec II 1.10 disc is 60185). With a number of the disc, every
+  car that has it changes.
+- The exhaust's folder follows the turbo kit and the muffler fitted, so `build` fills all eight.
+- `gt4tool sound <disc> car <label>` names a disc car's banks. `soundpack.py info`, `unpack` and `preview` show a bank, write its
+  loops as WAV files and render it swept through its revs.
+- `soundpack.py fsb` writes the sounds of an Xbox 360 Forza `.fsb` file (Motorsport 2 to 4, Horizon 1 and 2) as WAV files.
+
+**The shared effects.** `effect` replaces one program of a bank taken from the disc. A loop stays a loop, and a sound
+played once stays one:
+
+```bash
+gt4tool extract game.iso sound/gt4race2.ins work
+```
+```bash
+python3 tools/soundpack.py effect work/sound/gt4race2.ins 11 spool.wav mods/my_mod/files/sound/gt4race2.ins
+```
+
+To change two sounds of one bank, give the first result as the second one's input. On Spec II your own car's spool and
+blow-off are heard from the in-car views only: the disc's mix has them at 0 in the chase view.
+
+Only publish recordings you have the right to share.
 
 ---
 
@@ -204,7 +266,7 @@ scale the springs and brakes for the new weight.
 | `curve` | your own curve: `rpm:Nm` pairs, up to 24 (`1000:200 4000:260 7000:240`) |
 | `max_rpm`, `idle_rpm` | the rev limit and idle |
 | `output_pct` | the engine's output factor |
-| `sound_id` | another engine sound of the disc |
+| `sound_id` | another engine sound: a number of the disc, or a new one a mod brings ([Sound packs](#sound-packs)) |
 | `layout`, `aspiration`, `displacement` | the spec texts the menus show |
 
 `type = electric` is refused (see [What is not supported yet](#what-is-not-supported-yet)). The electric-only keys
@@ -236,9 +298,17 @@ grip_pct = 105          ; the grip of its tires as sold
 | `picture` | PNG: the showroom picture |
 | `logo` | PNG: the name's artwork |
 | `description` | the dealer page's text |
+| `kit_of` | this car is a body kit of another: that car's label. `none`: it is not, whatever its name |
+| `kit` | the kit's name on the dealer's page (`Kit B`); on the car itself, the name of the car without a kit (else `Stock`) |
 
 A mod car is listed at the end of its maker's dealer and its maker's page in Arcade (where it is always available).
 Pictures the mod leaves out are the body car's.
+
+**Body kits.** Make each kit a car of its own (its own label, body, wheels and figures). The dealer then lists the car once, and
+its page chooses the kit. Kits are found by name: `Kit <letter or number>` or `<word> Kit` added to the name of another car for
+sale, of the same `maker` and `year`. So `Corrado VR6 IE Kit B FH1 '95` and `Corrado VR6 IE Race Kit FH1 '95` are kits of
+`Corrado VR6 IE FH1 '95`. For other names use `kit_of`, which may also name one of the disc's cars. A kit whose car is not
+installed is listed on its own. Arcade lists every kit as a car, and a save keeps the kit's own label.
 
 ### [opponent]
 
@@ -316,6 +386,18 @@ Pearl White = #E9E9E6
 
 The paint materials take the chosen colour. A car with a borrowed body keeps the body car's paints, and the Mods page
 warns about a `[paints]` section it cannot use.
+
+When a paint is really a livery drawn in the body's own textures (`Works 75 = #FFFFFF`), its chip can have the livery's
+colors. Give them in the mod's **`mod.ini`**, by the paint's name:
+
+```ini
+[chips]
+Works 75 = #001B5B, #F5F5F5, #890000   ; one to four colors, the main one first
+```
+
+Keep `[paints]` to one color: more there makes the game refuse the car. Without `[chips]`, a car whose only paint is
+`#FFFFFF` and that has liveries gets the main colors of its own textures. GT3 Revisited, GT4 Revisited and older versions
+ignore `[chips]` and a livery's `chip`.
 
 #### Material settings
 
@@ -406,6 +488,9 @@ A body borrowed from a donor, or a body of your own, can put the donor's driver 
 leaves the figure out, in races and replays, with either kind of body. Without the line, or with `driver = yes`, the
 driver is drawn as before. This needs a build made after 1.0.0-rc2.
 
+`driver = left` or `driver = right` seats the figure on that side of a body of your own (`[car] driver_side`, GT3 Revisited's
+key, does the same); the body car's side without it. This needs a build made after 1.1.1.
+
 #### Wings and moving parts
 
 `wing = x y z width` gives the mount (metres, glTF frame) and width of a wing fitted at GT Auto, on a body of your own.
@@ -428,7 +513,7 @@ same with braking. This moves the model only: it does not change downforce.
 
 ### Keys this game ignores
 
-`[car] driver_side`, `[arcade]`, `[sound]` and `[reference]` are accepted and ignored: they are GT3 Revisited's or
+`[arcade]`, `[sound]` and `[reference]` are accepted and ignored: they are GT3 Revisited's or
 the checking tool's. `[dealer] picture_paint` is accepted and ignored too.
 
 ### Checking a car
@@ -453,6 +538,36 @@ exported car is never sent.
 A save keeps a mod car by a code made from its label. With the mod removed or off, the garage leaves the car out but the
 save keeps it unchanged (if it was the car you drive, no car is driven meanwhile). With the mod back, the car is there
 again.
+
+---
+
+## Liveries
+
+A livery is a folder in `liveries/` with a `livery.ini` and pictures, as in GT3 Revisited:
+
+```ini
+[livery]
+name = Red Stripes
+author = You
+model = my_coupe_26      ; the car's label: a disc car or a mod car
+paint = 0                ; the car's paint it goes over, from 0
+```
+
+- Each picture is a PNG named by the texture it covers, `<any name>-<key>.png`: a disc car's textures are the ones *Save the
+  game's textures* writes; a mod car with a body of its own, its `.glb`'s images.
+- `chip = #1E3A8A, #FFFFFF` (optional) sets the colors of its paint chip: one to four, the main color first. It changes only
+  the chip, never the car. Without it the game takes one to three main colors from the livery's pictures, passing over small
+  logos and the dark parts every livery of the car shares. It works them out once and keeps them in `livery-chips.txt` in the
+  data folder until the pictures change.
+- `color = #1E3A8A` in the same file, or in a file `liveries/<name>.ini` without pictures, is a paint color of that value with
+  the finish of the paint `finish` (else the nearest in color).
+- **Where they are**: when you buy a new car in Gran Turismo mode, its color page lists its liveries after its own paints, by
+  name. The bought car wears it in the garage, races, replays and photos.
+- **Saves**: a car's livery is kept by name (`<mod folder>/<livery folder>`), beside the save in `<save>.modliveries`; the save
+  itself holds the paint under it. Without the mod the car is in that paint, and wears the livery again when the mod is back.
+  So do not rename the folders of a livery you have shared.
+- Not in Arcade, the Quick race, GT Auto's paint page (a repaint takes the livery off) or on other players' screens online, which
+  show the paint.
 
 ---
 
@@ -649,7 +764,8 @@ beside the save, in `<save>.modevents`.
 - **Exported disc cars are never sent** (see [Exporting a disc car](#exporting-a-disc-car)).
 - **The host's car rules apply to mod cars too**: the power limit, garage cars, allowed tires and the Nitrous rule.
 - **Mod courses are not offered online.** The lobby's course list is the disc's.
-- `files/` mods and texture packs are each player's own: they are not sent or checked.
+- `files/` mods and texture packs are each player's own: they are not sent or checked. So a mod car's own engine sound
+  does not travel with it: a player without the mod hears no engine from that car.
 
 ---
 
@@ -674,13 +790,14 @@ All are `gt4tool <command> <disc> ...`. Run `gt4tool` alone for the full list.
 | `course-recipe <disc> <mod>/courses/<label>.ini <out>` | the course file and drivers' file a recipe makes |
 | `sweep <disc> courses [filter]` | race computer cars round courses to check them |
 
+`tools/soundpack.py` (Python 3.9 and ffmpeg, no disc) makes and unpacks car sounds: [Sound packs](#sound-packs).
+
 The in-game **Model viewer** and the Mods page's lists are the quickest way to look at a car or a course's status.
 
 ---
 
 ## What is not supported yet
 
-- **Liveries and paint colour files** (`liveries/`): not read. A body of your own takes colours from `[paints]`.
 - **Electric cars** (`[powertrain] type = electric`, makers with `type = electric`): refused. The game has no drive
   without an engine. One gear and a curve of your own come closest.
 - **Menu music recordings** (`files/music/*.flac`): not read.

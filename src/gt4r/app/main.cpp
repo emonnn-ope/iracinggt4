@@ -38,7 +38,7 @@ void to_console() {
 } // namespace
 
 SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
-    // GT4 SpecII Revisited's join links (the engine's net/join_link.h): gt4specii://join/<CODE>, and the local port the running copy
+    // GT4 R-Spec's join links (the engine's net/join_link.h): gt4specii://join/<CODE>, and the local port the running copy
     // takes them on (beside the LAN's 47634..47637).
     gt3r::net::set_join_link_config({"gt4specii", 47628});
     for (int i = 1; i < argc; ++i)
@@ -52,13 +52,13 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
             to_console();
-            std::printf("GT4 SpecII Revisited %s\n\n", GT4R_VERSION);
+            std::printf("GT4 R-Spec %s\n\n", GT4R_VERSION);
             std::printf("usage: gt4r [disc.iso|disc.chd] [options]\n\n"
                         "With a disc and no other choice the game starts from power on; Select on the\n"
-                        "title or Gran Turismo mode's map (or their GT4R menu button) leaves it for the\n"
+                        "title or Gran Turismo mode's map (or the R-Spec button on them) leaves it for the\n"
                         "home screen ([game] start = hub in config.ini: the home screen first).\n\n"
                         "  --browse <path>     open the asset browser on a file of the disc\n"
-                        "  --screen <name>     open game, hub, settings, controls, cars, courses, menus, race or\n"
+                        "  --screen <name>     open game, hub, settings, leaderboard, controls, cars, courses, menus, race or\n"
                         "                      cameraeditor (GT4R_CAMERA_EDITOR=<id>: that camera) at start\n"
                         "  --host              start in Online battle hosting a session; its code is printed\n"
                         "                      (\"Session code: ABCD-EFGH\"; hosted by address when no relay\n"

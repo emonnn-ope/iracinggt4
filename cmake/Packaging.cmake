@@ -59,7 +59,7 @@ if(IOS)
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_INFO_PLIST ${GT4R_PACKAGING_DIR}/Info-iOS.plist.in
     MACOSX_BUNDLE_GUI_IDENTIFIER ${_ios_bundle_id}
-    MACOSX_BUNDLE_BUNDLE_NAME "GT4 SpecII Revisited"
+    MACOSX_BUNDLE_BUNDLE_NAME "GT4 R-Spec"
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${_ios_bundle_id}
@@ -94,7 +94,7 @@ elseif(APPLE AND GT4R_MAC_BUNDLE)
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_INFO_PLIST ${GT4R_PACKAGING_DIR}/Info.plist.in
     MACOSX_BUNDLE_GUI_IDENTIFIER org.gt4revisited.gt4r
-    MACOSX_BUNDLE_BUNDLE_NAME "GT4 SpecII Revisited"
+    MACOSX_BUNDLE_BUNDLE_NAME "GT4 R-Spec"
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_ICON_FILE gt4r.icns)
@@ -128,6 +128,14 @@ set(_docs ${CMAKE_SOURCE_DIR}/README.md ${CMAKE_SOURCE_DIR}/LICENSE ${CMAKE_SOUR
 # The players' guide, in docs/ beside README.md as README links it.
 set(_player_docs ${CMAKE_SOURCE_DIR}/docs/PLAYING.md ${CMAKE_SOURCE_DIR}/docs/SAVE_EDITOR.md)
 set(_fonts ${GT3R_DIR}/third_party/fonts)
+# The shader mods' compilers (the engine's cmake/Dependencies.cmake, GT3R_SHADER_MODS): their own license files, from the
+# fetched sources, beside the fonts'.
+function(gt4r_install_shader_compiler_licenses dest)
+  if(TARGET gt3r_shader_mods)
+    install(FILES ${glslang_SOURCE_DIR}/LICENSE.txt DESTINATION ${dest} RENAME LICENSE-glslang.txt)
+    install(FILES ${spirv_cross_SOURCE_DIR}/LICENSE DESTINATION ${dest} RENAME LICENSE-SPIRV-Cross.txt)
+  endif()
+endfunction()
 
 if(APPLE)
   if(NOT GT4R_MAC_BUNDLE)
@@ -142,6 +150,7 @@ if(APPLE)
   install(FILES ${_player_docs} DESTINATION docs)
   install(FILES ${_fonts}/barlow/OFL.txt DESTINATION . RENAME Barlow-OFL.txt)
   install(FILES ${_fonts}/promptfont/OFL.txt DESTINATION . RENAME PromptFont-OFL.txt)
+  gt4r_install_shader_compiler_licenses(.)
   # Seal the finished bundle with an ad-hoc signature (no Apple account needed). The linker signs
   # only the executable; without sealing the bundle's resources the signature is invalid and
   # macOS calls a downloaded copy "damaged" instead of offering Open Anyway (README "Installing").
@@ -164,6 +173,7 @@ elseif(WIN32)
   install(FILES ${_player_docs} DESTINATION docs)
   install(FILES ${_fonts}/barlow/OFL.txt DESTINATION . RENAME Barlow-OFL.txt)
   install(FILES ${_fonts}/promptfont/OFL.txt DESTINATION . RENAME PromptFont-OFL.txt)
+  gt4r_install_shader_compiler_licenses(.)
 else()
   include(GNUInstallDirs)
   install(TARGETS gt4r ${_tools} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -178,4 +188,5 @@ else()
   install(FILES ${_player_docs} DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/gt4r/docs)
   install(FILES ${_fonts}/barlow/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/gt4r RENAME Barlow-OFL.txt)
   install(FILES ${_fonts}/promptfont/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/gt4r RENAME PromptFont-OFL.txt)
+  gt4r_install_shader_compiler_licenses(${CMAKE_INSTALL_DATADIR}/doc/gt4r)
 endif()

@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 MAGIC = b"GT4D"
 VERSION = 1
-PUBLISH, WITHDRAW, BROWSE, ACK, LISTINGS, CHALLENGE, ERROR, SUBMIT_TIME, TIME_RESULT, TICKET_REQUEST, TICKET, BOARD_REQUEST, BOARD = range(1, 14)
+PUBLISH, WITHDRAW, BROWSE, ACK, LISTINGS, CHALLENGE, ERROR, SUBMIT_TIME, TIME_RESULT, TICKET_REQUEST, TICKET, BOARD_REQUEST, BOARD, BOARD_DETAILS = range(1, 15)
 # A best lap's answer: kept, not faster than the player's own, refused (the text says why), not taken now, or held for the
 # website's administrators to look at.
 TIME_SAVED, TIME_SLOWER, TIME_REFUSED, TIME_UNAVAILABLE, TIME_HELD = range(1, 6)
@@ -54,12 +54,15 @@ SCORES_KEY = os.environ.get("GT4R_SCORES_KEY", "")
 TIMES_PER_MINUTE = 20
 TICKETS_PER_MINUTE = 20
 BOARDS_PER_MINUTE = 60
+BOARD_PARTS_PER_MINUTE = 1200  # the further parts of a leaderboard already here: a long one takes several
 MAX_LAPS = 200
 # The leaderboard as the game's Leaderboards page asks for it (BOARD_REQUEST): the website's times, kept a little while.
 BOARD_URL = os.environ.get("GT4R_BOARD_URL", SCORES_URL)
 BOARD_TTL = 30.0
 BOARD_TUNES = ("", "stock", "tuned")
-BOARD_REPLY_LIMIT = 1300  # (below the game's 1400-byte receive buffer, as LISTINGS)
+BOARD_CLASSES = ("", "gt300", "gt500", "rally")  # (as the website names them; the place is the number sent)
+BOARD_DRIVETRAINS = ("", "FF", "FR", "MR", "RR", "4WD")
+REPLY_LIMIT = 1200  # a datagram that every way to a player carries: a VPN's (1280 with its headers) drops a longer one whole
 
 
 RELAY_PORT = 47631
@@ -68,6 +71,9 @@ RELAY_PORT = 47631
 # listed lobby's relay (SessionQuery); a relay that does not answer (one without SessionQuery) hides nothing.
 CHECK_EVERY = 10.0
 CHECK_WAIT = 2.0
+# What a relay that carries spectators adds to its answer (the game's docs/specs/spectate.md): the host lets its races be
+# watched, a race is on that can be watched now, and how many watch it.
+SPECTATING_ALLOWED, SPECTATING_NOW = 1, 2
 RV_MAGIC, RV_VERSION, RV_SESSION_QUERY, RV_SESSION_INFO, RV_MIN_REQUEST = b"GT3S", 3, 17, 18, 64
 
 
@@ -91,8 +97,9 @@ def session_query(code: str) -> bytes:
     return body + bytes(max(0, RV_MIN_REQUEST - len(body)))
 
 
-def check_sessions(rows: list[tuple[str, str]], wait: float = CHECK_WAIT) -> dict[tuple[str, str], bool]:
-    """(relay, code) -> whether the relay says its session is open; lobbies whose relay did not answer are left out."""
+def check_sessions(rows: list[tuple[str, str]], wait: float = CHECK_WAIT) -> dict[tuple[str, str], tuple[bool, int | None, int]]:
+    """(relay, code) -> whether the relay says its session is open, its SPECTATING_ bits (None from a relay without
+    spectators) and how many watch; lobbies whose relay did not answer are left out."""
     targets: dict[tuple, str] = {}
     for relay, code in rows:
         where = relay_address(relay)
@@ -105,7 +112,7 @@ def check_sessions(rows: list[tuple[str, str]], wait: float = CHECK_WAIT) -> dic
                     break
         except OSError:
             continue
-    answers: dict[tuple[str, str], bool] = {}
+    answers: dict[tuple[str, str], tuple[bool, int | None, int]] = {}
     if not targets:
         return answers
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -131,7 +138,9 @@ def check_sessions(rows: list[tuple[str, str]], wait: float = CHECK_WAIT) -> dic
             try:
                 r = Reader(data[7:])
                 code = r.string(16)
-                answers[(relay, code)] = bool(r.u8())
+                open_ = bool(r.u8())
+                flags, viewers = (r.u8(), r.u16()) if len(r.body) - r.pos >= 3 else (None, 0)
+                answers[(relay, code)] = open_, flags, viewers
             except ValueError:
                 continue
     finally:
@@ -211,34 +220,64 @@ def post_time(entry: dict) -> tuple[int, int, str]:
     return TIME_UNAVAILABLE, 0, "The scoreboard is not available now"
 
 
-def fetch_board(course: str, tune: str) -> list[dict] | None:
-    """The website's leaderboard: one track's 20 fastest, or with no track the fastest of each track. None when it does not
-    answer."""
-    query = "&".join(f"{k}={quote(v, safe='')}" for k, v in (("course", course), ("tune", tune)) if v)
+def fetch_board(course: str, tune: str, car_class: str = "", drivetrain: str = "", car: str = "") -> list[dict] | None:
+    """The website's leaderboard: one track's 20 fastest, or with no track the fastest of each track, of the cars asked for.
+    None when it does not answer."""
+    asked = (("course", course), ("tune", tune), ("class", car_class), ("drivetrain", drivetrain), ("car", car))
+    query = "&".join(f"{k}={quote(v, safe='')}" for k, v in asked if v)
     try:
         with urllib.request.urlopen(BOARD_URL + ("?" + query if query else ""), timeout=3) as response:
             times = json.load(response)["times"]
         return [{"course": str(t["course"]), "course_name": str(t.get("course_name") or t["course"]),
-                 "player": str(t["player"]), "car_name": str(t.get("car_name") or t["car"]),
-                 "time_ms": int(t["time_ms"]), "tune": 1 if t.get("tune") else 0} for t in times]
+                 "player": str(t["player"]), "car": str(t["car"]), "car_name": str(t.get("car_name") or t["car"]),
+                 "time_ms": int(t["time_ms"]), "tune": int(t.get("tune") or 0) & 255, "rank": min(int(t.get("rank") or 0), 65535),
+                 "class": _place(BOARD_CLASSES, t.get("class")), "drivetrain": _place(BOARD_DRIVETRAINS, t.get("drivetrain")),
+                 "set_at": max(0, min(int(t.get("set_at") or 0), 0xFFFFFFFF))} for t in times]
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
-def board_body(rows: list[dict], offset: int) -> bytes:
+def _place(names: tuple, name) -> int:
+    return names.index(name) if name in names else 0
+
+
+def board_body(rows: list[dict], offset: int, details: bool = False) -> bytes:
     """A BOARD reply: u8 status (1 ok), u16 total, u16 offset, u8 count, then the rows from offset that fit: str course,
-    str course name, str player, str car name, u32 time (ms), u8 tuned. The game asks again from offset + count for more."""
+    str course name, str player, str car name, u32 time (ms), u8 tuned. The game asks again from offset + count for more.
+    BOARD_DETAILS: the same, the last byte what was tuned (bits), then str car, u8 class, u8 drivetrain, u16 rank, u32 set at."""
     body = bytearray(struct.pack("<BHHB", TIME_SAVED, min(len(rows), 65535), min(offset, 65535), 0))
     count = 0
     for row in rows[offset:offset + 255]:
         encoded = (_string(row["course"][:40]) + _string(row["course_name"][:50]) + _string(row["player"][:16]) +
-                   _string(row["car_name"][:60]) + struct.pack("<IB", row["time_ms"], row["tune"]))
-        if len(body) + len(encoded) + 14 > BOARD_REPLY_LIMIT:
+                   _string(row["car_name"][:60]) + struct.pack("<IB", row["time_ms"], row["tune"] if details else 1 if row["tune"] else 0))
+        if details:
+            encoded += _string(row["car"][:64]) + struct.pack("<BBHI", row["class"], row["drivetrain"], row["rank"], row["set_at"])
+        if len(body) + len(encoded) + 14 > REPLY_LIMIT:
             break
         body += encoded
         count += 1
     body[5] = count
     return bytes(body)
+
+
+def watchable(row: dict) -> bool:
+    """Whether the lobby's race can be watched now."""
+    both = SPECTATING_ALLOWED | SPECTATING_NOW
+    return bool(row["racing"]) and (row.get("flags") or 0) & both == both
+
+
+def racing_byte(row: dict) -> int:
+    """A LISTINGS row's racing byte: 0 waiting (games before spectators read anything else as racing), 1 racing, 3 racing and
+    can be watched."""
+    return (3 if watchable(row) else 1) if row["racing"] else 0
+
+
+def spectating(row: dict) -> dict:
+    """The website's fields: spectating_allowed is None while unknown (the relay has not answered, or carries no spectators)."""
+    flags, can = row.get("flags"), watchable(row)
+    link = GAMES[row["game"]][1] + "://join/" + row["code"] + "?server=" + quote(row["relay"], safe="") + "&watch=1"
+    return {"spectating_allowed": None if flags is None else bool(flags & SPECTATING_ALLOWED), "watchable": can,
+            "spectators": row.get("spectators", 0), "watch_link": link if can else None}
 
 
 class Directory:
@@ -251,7 +290,8 @@ class Directory:
         self.tickets_rate: dict[str, tuple[float, int]] = {}
         self.posting = threading.BoundedSemaphore(4)  # best laps on their way to the website at once
         self.boards_rate: dict[str, tuple[float, int]] = {}
-        self.boards: dict[tuple[str, str], tuple[float, list[dict]]] = {}  # (course, tune): (when, rows)
+        self.parts_rate: dict[str, tuple[float, int]] = {}
+        self.boards: dict[tuple[str, ...], tuple[float, list[dict]]] = {}  # what was asked (fetch_board's): (when, rows)
         self.fetching = threading.Lock()  # one leaderboard asked of the website at a time
 
     def check_sessions(self):
@@ -261,13 +301,14 @@ class Directory:
             rows = [k for k, v in self.rows.items() if now - v["updated"] < TTL]
         answers = check_sessions(rows)
         with self.lock:
-            for key, open_ in answers.items():
+            for key, (open_, flags, viewers) in answers.items():
                 row = self.rows.get(key)
                 if row is None:
                     continue
                 if not open_ and not row.get("closed"):
                     print(f"lobby {key[1]} on {key[0]}: its relay session is closed, hidden", flush=True)
                 row["closed"] = not open_
+                row["flags"], row["spectators"] = flags, viewers
 
     def checking(self):
         while True:
@@ -277,9 +318,8 @@ class Directory:
             except Exception as e:  # (never stops listing lobbies)
                 print(f"session check failed: {e!r}", flush=True)
 
-    def board(self, course: str, tune: str) -> list[dict] | None:
+    def board(self, *key: str) -> list[dict] | None:
         """A leaderboard from the cache, or the website's when the cache has none newer than BOARD_TTL."""
-        key = (course, tune)
         with self.lock:
             kept = self.boards.get(key)
         if kept and time.time() - kept[0] < BOARD_TTL:
@@ -289,7 +329,7 @@ class Directory:
                 kept = self.boards.get(key)
             if kept and time.time() - kept[0] < BOARD_TTL:
                 return kept[1]
-            rows = fetch_board(course, tune)
+            rows = fetch_board(*key)
             if rows is None:
                 return kept[1] if kept else None  # (an older one rather than none)
             with self.lock:
@@ -409,6 +449,7 @@ class Directory:
                         return
                     self.rows[key] = {
                         "closed": bool(old and old.get("closed")),  # (until its relay says otherwise)
+                        "flags": old.get("flags") if old else None, "spectators": old.get("spectators", 0) if old else 0,  # (the same)
                         "relay": relay, "code": code, "name": name or "Lobby", "disc": disc,
                         "track": track, "track_name": track_name, "players": players,
                         "player_limit": limit, "racing": racing, "game": game, "owner": self._host(addr), "updated": now,
@@ -424,15 +465,23 @@ class Directory:
                 else:
                     self._reply(sock, addr, TICKET, cookie, bytes((TIME_SAVED,)) + _string(make_ticket(player, course, car, time.time())))
             elif kind == BOARD_REQUEST:
-                # str course ("": the fastest of each track), u8 tune (0 both, 1 stock, 2 tuned), u16 offset
+                # str course ("": the fastest of each track), u8 tune (0 both, 1 stock, 2 tuned), u16 offset; then from games that
+                # read BOARD_DETAILS u8 1, u8 class, u8 drivetrain, str car (the others' requests are zeros from there on)
                 course, tune, offset = r.string(40).strip(), r.u8(), r.u16()
-                if tune >= len(BOARD_TUNES):
-                    raise ValueError("invalid tune")
-                rows = None if self._counted("boards_rate", BOARDS_PER_MINUTE, addr) else self.board(course, BOARD_TUNES[tune])
+                details = r.pos < len(r.body) and r.u8() == 1
+                car_class, drivetrain, car = (r.u8(), r.u8(), r.string(64).strip()) if details else (0, 0, "")
+                if tune >= len(BOARD_TUNES) or car_class >= len(BOARD_CLASSES) or drivetrain >= len(BOARD_DRIVETRAINS):
+                    raise ValueError("invalid board")
+                key = (course, BOARD_TUNES[tune], BOARD_CLASSES[car_class], BOARD_DRIVETRAINS[drivetrain], car)
+                with self.lock:
+                    part = offset > 0 and key in self.boards
+                limited = self._counted("parts_rate", BOARD_PARTS_PER_MINUTE, addr) if part else self._counted("boards_rate", BOARDS_PER_MINUTE, addr)
+                rows = None if limited else self.board(*key)
+                answer = BOARD_DETAILS if details else BOARD
                 if rows is None:
-                    self._reply(sock, addr, BOARD, cookie, struct.pack("<BHHB", TIME_UNAVAILABLE, 0, 0, 0))
+                    self._reply(sock, addr, answer, cookie, struct.pack("<BHHB", TIME_UNAVAILABLE, 0, 0, 0))
                 else:
-                    self._reply(sock, addr, BOARD, cookie, board_body(rows, offset))
+                    self._reply(sock, addr, answer, cookie, board_body(rows, offset, details))
             elif kind == SUBMIT_TIME:
                 status, rank, text = self._submit_time(r, addr)
                 self._reply(sock, addr, TIME_RESULT, cookie, struct.pack("<BH", status, rank) + _string(text[:120]))
@@ -459,9 +508,8 @@ class Directory:
                 for row in page:
                     encoded = (_string(row["relay"][:64]) + _string(row["code"][:16]) + _string(row["name"][:32]) +
                                _string(row["track"][:40]) + _string(row["track_name"][:50]) +
-                               bytes((len(row["players"]), row["player_limit"], int(row["racing"]))))
-                    # Keep UDP replies below the game's 1400-byte receive buffer.
-                    if len(body) + len(encoded) + 14 > 1300:
+                               bytes((len(row["players"]), row["player_limit"], racing_byte(row))))
+                    if len(body) + len(encoded) + 14 > REPLY_LIMIT:
                         break
                     body += encoded
                     actual += 1
@@ -488,14 +536,15 @@ class Directory:
                     (not disc or v["disc"] == disc) and (not game or v["game"] == game) and not v.get("closed")]
         rows.sort(key=lambda x: (x["racing"], x["name"].casefold(), x["code"]))
         total = len(rows)
-        public = [{k: v for k, v in row.items() if k not in ("owner", "updated", "players", "game", "closed")} | {
+        public = [{k: v for k, v in row.items() if k not in ("owner", "updated", "players", "game", "closed", "flags", "spectators")} | {
             "players": [{"name": p["name"], "position": p["position"] or None, "lap": p["lap"] or None}
                         for p in row["players"]],
             "player_count": len(row["players"]), "game": GAMES[row["game"]][0], "game_id": row["game"],
-            "join_link": GAMES[row["game"]][1] + "://join/" + row["code"] + "?server=" + quote(row["relay"], safe="")}
+            "join_link": GAMES[row["game"]][1] + "://join/" + row["code"] + "?server=" + quote(row["relay"], safe="")} | spectating(row)
                   for row in rows[offset:offset+limit]]
         return {"game": GAMES.get(game, ("Unknown game",))[0] if game else "All games", "lobby_count": total,
                 "player_count": sum(len(row["players"]) for row in rows),
+                "watchable_count": sum(watchable(row) for row in rows), "spectator_count": sum(row.get("spectators", 0) for row in rows),
                 "offset": offset, "limit": limit, "lobbies": public}
 
 
@@ -546,7 +595,7 @@ class HttpHandler(http.server.BaseHTTPRequestHandler):
                 query.setdefault("game", [DEFAULT_GAME])  # (SpecII's page and bot read it: SpecII's alone unless asked)
             payload = directory.snapshot(query)
             if parsed.path.endswith("/stats"):
-                payload = {k: payload[k] for k in ("game", "lobby_count", "player_count")}
+                payload = {k: payload[k] for k in ("game", "lobby_count", "player_count", "watchable_count", "spectator_count")}
         else:
             self.send_error(404)
             return

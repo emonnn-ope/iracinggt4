@@ -1,4 +1,4 @@
-# Building GT4 SpecII Revisited
+# Building GT4 R-Spec
 
 The general steps are in the [README](../README.md#building): CMake 3.21+, a C++20 compiler, SDL 3.4+
 (found on the system, else fetched and built from source), the `engine/gt3r` submodule checked out.
@@ -284,7 +284,7 @@ names the functions.
 |---|---|---|---|
 | iOS arm64, device (unsigned) | Xcode 27.2, `-G Xcode -DCMAKE_SYSTEM_NAME=iOS` | ✅ builds | `gt4r.app` (Release, iphoneos) built here; CI's `ios` job builds it with Ninja (`-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64`), and with the Xcode generator on master's push runs (build only, as GT3 Revisited's) |
 | iOS arm64, device (signed, installed) | Xcode, your own team | ❓ not run on a device | needs an iPhone or iPad and an Apple ID; the device draws with SDL_GPU on Metal |
-| iOS Simulator arm64 | Xcode 27.2 (iOS 26 Simulator, iPhone 17) | ✅ runs, 2D only | the disc opened through the Files app's picker (from On My iPhone › GT4 SpecII Revisited), found again at the next start in the next install's folder; the game boots (copyright, name entry on the game's own keyboard with the system's closed, opening, title), Arcade's pages, Gran Turismo mode's map, the home screen (no Quit), the touch controls, GT4R menu clear of the camera housing. SDL_GPU rejects the Simulator's GPU, so it has no 3D: a race says 3D drawing is not available |
+| iOS Simulator arm64 | Xcode 27.2 (iOS 26 Simulator, iPhone 17) | ✅ runs, 2D only | the disc opened through the Files app's picker (from On My iPhone › GT4 R-Spec), found again at the next start in the next install's folder; the game boots (copyright, name entry on the game's own keyboard with the system's closed, opening, title), Arcade's pages, Gran Turismo mode's map, the home screen (no Quit), the touch controls, R-Spec Menu clear of the camera housing. SDL_GPU rejects the Simulator's GPU, so it has no 3D: a race says 3D drawing is not available |
 
 The app is built from the same sources with CMake's Xcode generator (needed: it signs the app and compiles its icon
 catalog; another generator, such as CI's Ninja check, builds it unsigned and without the icon); no Xcode project is kept in the repository. SDL is always built from source (an installed one is a macOS
@@ -316,8 +316,8 @@ xcrun devicectl device install app --device <device> build-ios/RelWithDebInfo-ip
 ```
 
 The app (`packaging/Info-iOS.plist.in`, the icon in an asset catalog made from `packaging/icon.png` at configure time,
-`cmake/Packaging.cmake`) is GT4 SpecII Revisited, `org.gt4revisited.gt4r`. The user data folder (config, saves, mods,
-screenshots, replays, `gt4r.log`) is the app's Documents, which the Files app shows as On My iPhone › GT4 SpecII Revisited and
+`cmake/Packaging.cmake`) is GT4 R-Spec, `org.gt4revisited.gt4r`. The user data folder (config, saves, mods,
+screenshots, replays, `gt4r.log`) is the app's Documents, which the Files app shows as On My iPhone › GT4 R-Spec and
 Finder lists under the iPhone's Files (`UIFileSharingEnabled`); a copy of the disc image can go there too. SDL has no file
 dialog on iOS, so *Choose a disc image* shows the system's document picker (the shared engine's `platform/ios_files.h`):
 the image is read where it is, never copied, and a bookmark of it opens it again at the next start; an image in the GT4
@@ -382,9 +382,9 @@ The key's certificate fingerprint (SHA-256) is in the job's log; it is the same 
 
 ### Each release
 
-For GT4 SpecII Revisited, make the release from the `ReSpecII` branch through GitHub Actions. Update
+For GT4 R-Spec, make the release from the `ReSpecII` branch through GitHub Actions. Update
 the version in `CMakeLists.txt` (`project(GT4SpecIIRevisited VERSION x.y.z)`) and add a matching
-`# GT4 SpecII Revisited x.y.z` section in `docs/RELEASE_NOTES.md`. Then run the **build** workflow
+`# GT4 R-Spec x.y.z` section in `docs/RELEASE_NOTES.md`. Then run the **build** workflow
 with `platforms=all` and `release_tag=vx.y.z` (for example `v0.9.8`). On this branch, `all` means
 Windows x64 and PC VR, macOS arm64, Linux x86_64 and arm64 (VR), Android arm64-v8a / x86_64 and Meta Quest; not iOS.
 Every platform uses the configured GitHub Actions compiler cache; Android also restores Gradle's

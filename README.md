@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.webp" alt="GT4 SpecII Revisited" width="100%">
+  <img src="docs/images/banner.webp" alt="GT4 R-Spec" width="100%">
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/features-any%20resolution-c0182f?style=flat-square&labelColor=1a1f36" alt="any resolution">
 </p>
 <p align="center">
-  <a href="https://discord.gg/qb6rJGQPKZ"><img src="https://img.shields.io/badge/Discord-GT4%20SpecII%20Revisited%20%26%20GT%20Mod%20Manager-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32"></a>
+  <a href="https://discord.gg/FAaYMn8AFM"><img src="https://img.shields.io/badge/Discord-GT4%20SpecII%20Revisited%20%26%20GT%20Mod%20Manager-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32"></a>
   <a href="https://github.com/sxdot/GT4-SpecII-Revisited/discussions"><img src="https://img.shields.io/badge/GitHub-Discussions-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Discussions" height="32"></a>
 </p>
 
@@ -28,12 +28,14 @@
   <a href="https://www.paypal.com/paypalme/sxdot"><img src="https://img.shields.io/badge/PayPal-sxdot-003087?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal" height="50"></a>
 </p>
 
-# GT4 SpecII Revisited
+# GT4 R-Spec
+
+*Known as GT4 SpecII Revisited up to version 1.1.1.*
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-GT4 SpecII Revisited runs **Gran Turismo 4 Spec II** (the 1.10 disc image, with or without the
-PSP cars patch) natively on Windows, Linux, macOS, Android and VR headsets. Its engine is a clean-room one: not a
+GT4 R-Spec runs **Gran Turismo 4 Spec II** (the 1.10 disc image, plain, or with the
+PSP cars, LM Restoration or combined music patch) natively on Windows, Linux, macOS, Android and VR headsets. Its engine is a clean-room one: not a
 decompilation and not a recompilation, written to match the original game's play step by step.
 You need your own disc image, read at runtime; the repository contains no game data or assets.
 
@@ -92,7 +94,7 @@ saved games. The Japanese release's own driving rules are still being added (it 
 
 ## Installing
 
-Download the package for your computer or phone from the [SpecII Revisited Releases](https://github.com/sxdot/GT4-SpecII-Revisited/releases) page. Each
+Download the package for your computer or phone from the [GT4 R-Spec Releases](https://github.com/sxdot/GT4-SpecII-Revisited/releases) page. Each
 release lists `SHA256SUMS`, and every file carries a build attestation: `gh attestation verify
 <file> --repo <owner>/<repository>` checks that it was built by this repository's workflow from the
 tagged source. The packages are not signed with a developer certificate, so the first launch
@@ -115,12 +117,12 @@ needs one extra step:
   that source when Android asks. Where Android requires verified developers for apps installed
   this way, use its install flow for unverified apps (in Developer options), or install it from a
   computer with `adb install gt4r-specii-android.apk`. Copy your disc image to the device (or an SD card
-  or USB drive), start GT4 SpecII Revisited, tap **Choose a disc image** and pick the image in Android's
+  or USB drive), start GT4 R-Spec, tap **Choose a disc image** and pick the image in Android's
   file picker; it is remembered. A v0.9.7 or newer release installs over the previous release and
   keeps your saves and settings. The original v0.2.1 release used a different signing key: uninstall
   that version before installing v0.9.7 or newer. A copy you built yourself is signed with another key: Android won't update it
   with the release's APK, so uninstall it first, which deletes its storage (move the saves out
-  through the Files app, "GT4 SpecII Revisited", before).
+  through the Files app, "GT4 R-Spec", before).
 - **Meta Quest**: [`gt4r-specii-quest.apk`](https://github.com/sxdot/GT4-SpecII-Revisited/releases/latest/download/gt4r-specii-quest.apk). Install it with `adb install gt4r-specii-quest.apk` or
   SideQuest ([android/README.md](android/README.md)). New in 0.9.9 and not yet tried on a headset.
 - **iPhone and iPad** (iOS 16 or later): there is no package, because an iOS app has to be signed for the device it
@@ -131,9 +133,23 @@ needs one extra step:
   app's folder) and is read where it is, never copied; it is remembered.
 
 On a computer, the first start asks for your disc image: press Enter (or Cross) and choose your
-Gran Turismo 4 Spec II image (`.iso` or `.chd`; with the PSP cars patch or without), or drop the file on the window.
-No other disc image is accepted.
-It is remembered, and later launches go straight to the game. Your saved games and settings are
+Gran Turismo 4 Spec II image (`.iso` or `.chd`; v1.10, plain or with one of the patches below), or drop the file on the window.
+No other disc image is accepted. The images the game starts, all made from Spec II v1.10:
+
+| Image | MD5 of the `.iso` |
+|---|---|
+| Spec II v1.10 | `2c89bc11ccf68dc68f8af39c9e75096a` |
+| with the PSP cars patch v1.0.1 | `e5574da8ffbf2b4d5744a4c7d6c8d5ea` |
+| with the NTSC-J intro and combined music patch | `740d2f5f4c0a22842ea1fcc7d4e92a64` |
+| with the PSP cars v1.0.1 and the music patch | `1227111e9f54f5db3ff8506ce5a7c6b0` |
+| with the LM Restoration patch V2.4 | `f96baf355476e23e6d26447c514907ce` |
+| with LM Restoration V2.4 and the music patch | `c21581d9e8336683f59ab4cd7a3a5d60` |
+| with the PSP cars v1.0.1 and LM Restoration V2.4 | `cd5dd2e855b729e763158679590401ac` |
+| with the PSP cars v1.0.1, LM Restoration V2.4 and the music patch | `451cd866eec38ffef0e48ed448da7540` |
+
+They all race each other online; a car that a patch adds or changes races only when every player's disc has the same one.
+
+The image you choose is remembered, and later launches go straight to the game. Your saved games and settings are
 kept in the app's data folder, not beside the program, so a new version replaces the old one
 without touching them. [docs/PLAYING.md](docs/PLAYING.md) has the controls and what works.
 
@@ -174,7 +190,7 @@ VR headsets (the Meta Quest APK, a desktop build with OpenXR): [docs/VR.md](docs
 
 A locally built package for macOS or Linux (with `SHA256SUMS`): `tools/release/package.sh`.
 Published SpecII releases are built by GitHub Actions for Windows, Linux and Android. The app icon
-is drawn by `packaging/make_icon.py` (Pillow).
+is made from `packaging/icon-source.png` by `packaging/make_icon.py` (Pillow).
 
 ## Running
 
@@ -210,7 +226,7 @@ files, and the tools that check them.
 
 ## Support the project
 
-If you enjoy GT4 SpecII Revisited, you can support it through Buy Me a Coffee, Cash App, Venmo or PayPal. Donations help cover hosting for the online races, leaderboards and gtmods.site, and keep development going.
+If you enjoy GT4 R-Spec, you can support it through Buy Me a Coffee, Cash App, Venmo or PayPal. Donations help cover hosting for the online races, leaderboards and gtmods.site, and keep development going.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-Support_the_project-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=000000)](https://www.buymeacoffee.com/sxdot)
 [![Cash App](https://img.shields.io/badge/Cash_App-$DylanHarkleroad4-00D64F?style=for-the-badge&logo=cashapp&logoColor=white)](https://cash.app/$DylanHarkleroad4)
@@ -219,6 +235,6 @@ If you enjoy GT4 SpecII Revisited, you can support it through Buy Me a Coffee, C
 
 ## License
 
-GT4 SpecII Revisited's own code is released under the [MIT License](LICENSE). The engine and the
+GT4 R-Spec's own code is released under the [MIT License](LICENSE). The engine and the
 third-party components it includes keep their own licenses:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which every package carries.

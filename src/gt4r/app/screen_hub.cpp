@@ -63,7 +63,7 @@ std::unique_ptr<Screen> make_courses_screen(App& app) {
     });
 }
 
-// The home screen, GT4 SpecII Revisited's own menu (developer_ false): the game, Quick race, Online battle, its saves, the settings, the controls, the mods, the
+// The home screen, GT4 R-Spec's own menu (developer_ false): the game, Quick race, Online battle, its saves, the settings, the controls, the mods, the
 // save editor, the disc library, Quit; Developer tools (developer_ true): the disc's cars, courses and
 // menu pages, the asset browser and a race set up by hand.
 class HubScreen : public Screen {
@@ -127,7 +127,7 @@ public:
 
     void render(App& app, Ui& ui) override {
         if (developer_) page_header(app, ui, "DEVELOPER TOOLS", GT4R_VERSION);
-        else ui.header("GT4 SPECII REVISITED", GT4R_VERSION); // (the bottom of the app: nothing to go back to)
+        else ui.header("GT4 R-SPEC", GT4R_VERSION); // (the bottom of the app: nothing to go back to)
         const DiscInfo& d = app.disc()->info();
         ui.text(24, 34, d.description, colors::kAccent);
         ui.text(24, 46, (d.serial.empty() ? std::string() : d.specii ? d.key : d.key + "  v" + d.version) + (d.verified ? "" : d.modified ? "  (a modified copy)" : "  (not a tested release: some things may not work)"), colors::kDim);
@@ -147,10 +147,10 @@ public:
         y += 10;
         if (!developer_)
             for (const std::string& line : Ui::wrap(app.disc()->info().game == Game::Prologue
-                                                        ? (app.touch_ui() ? "In the game, tap GT4R menu beside the title to come back here."
-                                                                          : "In the game, press {Select} on the title, or click GT4R menu beside it, to come back here.")
-                                                        : (app.touch_ui() ? "In the game, tap GT4R menu beside the title or Gran Turismo mode's map to come back here."
-                                                                          : "In the game, press {Select} on the title or Gran Turismo mode's map, or click GT4R menu beside them, to come back here."),
+                                                        ? (app.touch_ui() ? "In the game, tap R-Spec on the title to come back here."
+                                                                          : "In the game, press {Select} on the title, or click R-Spec at its top left, to come back here.")
+                                                        : (app.touch_ui() ? "In the game, tap R-Spec on the title or Gran Turismo mode's map to come back here."
+                                                                          : "In the game, press {Select} on the title or Gran Turismo mode's map, or click R-Spec at their top left, to come back here."),
                                                     280))
                 ui.text(340, y, line, colors::kDim), y += 12;
         y += 8;
@@ -182,7 +182,7 @@ private:
             if (prologue) items_.push_back({"Quick race", "", "Arcade's single race on any of its courses with any of its cars. Nothing is saved to your game.", 26});
             else items_.push_back({"Quick race", "", "Any event of the game with any car: Gran Turismo mode's races, the license tests, the missions and Arcade's single race. Nothing is unlocked and nothing is saved to your game.", 26});
             if (!prologue) items_.push_back({"Event creator", "", "Make your own Gran Turismo mode events: courses, opponents, prizes and a picture for each.", 30});
-            // Arcade's Multi-LAN Race at once (Prologue has none).
+            // The online lobby at once, as Arcade's Online Battle opens it (Prologue has none).
             if (net::online_disc(app.disc()->info()))
                 items_.push_back({"Online battle", "", "Race over the local network or internet: create a session, join by code, browse public lobbies, or find a LAN lobby.", 28});
             items_.push_back({"Saved games", "", "Your games: load one, start a new one beside the others, delete one, or move one to or from a PlayStation 2 memory card image.", 9});
@@ -194,7 +194,7 @@ private:
             items_.push_back({"Discs...", "", "Your disc library: switch to another disc, or add one.", 25});
             items_.push_back({"Developer tools", "", "Viewers for the disc's cars, courses, menu pages and files, and a race set up by hand.", 23});
 #if !defined(SDL_PLATFORM_IOS) // (iOS apps do not quit themselves: the app switcher closes them)
-            items_.push_back({"Quit", "", "Leave GT4 SpecII Revisited.", 4});
+            items_.push_back({"Quit", "", "Leave GT4 R-Spec.", 4});
 #endif
             return;
         }

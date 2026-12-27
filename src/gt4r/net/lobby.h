@@ -175,8 +175,7 @@ public:
     std::function<int(const CarChoice&)> top_speed_of; // km/h as raced
     // Our Spec II disc, by whoever has it (before begin: our record carries it).
     SpecIIDisc our_disc = SpecIIDisc::None;
-    // The players' discs differ in the PSP patch, and why a car may not race for it ("" : it may).
-    bool discs_mixed() const;
+    // Why a car may not race because the players' discs, by their patches, have other makes of it ("" : it may).
     std::string patch_problem(const std::string& label) const;
     std::string cpu_problem() const; // the same of the host's CPU cars: the first that may not, named
     std::string car_problem(int index); // ("" : none, or it has no car yet)
@@ -201,12 +200,19 @@ public:
     // The race is over: the host takes everyone back (Session::lobby), a new round.
     void end_race();
     bool racing() const { return racing_; }
+    // Whether others may watch this lobby's races through the relay server (net/spectate.h). The host's; no player's machine
+    // sends more for it unless somebody does.
+    void allow_spectators(bool on) { spectators_ = on; }
+    bool spectators_allowed() const { return spectators_; }
+    std::string disc_id; // the disc's id for a race's card (net::online_disc), by whoever has the disc
 
 private:
     void publish();
     void refresh(); // the others' records out of the session's car info
     void take_chat(u8 id, const Member& m); // a record's chat lines not seen yet, into the history
     void on_event(const gt3r::net::Event& e);
+    void advertise(); // to the relay: whether it can be watched
+    bool spectators_ = true;
 
     gt3r::net::Session& session_;
     Member mine_;

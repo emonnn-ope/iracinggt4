@@ -375,7 +375,8 @@ writes its own record and reads the others' through `main::network` (MNetwork, r
 ### The app's lobby
 
 The game's LAN Battle pages are not run. `menu/game_network.*` answers the natives as a console whose session library is not
-started (the adaptor there on a disc with online races, `Runtime::network_adaptor`), so Arcade's *Multi-LAN Race* asks for
+started (the adaptor there on a disc with online races, `Runtime::network_adaptor`), so Arcade's *Multi-LAN Race*
+(shown again where Spec II's script hides it, and named *Online Battle*, in the disc's five languages: `menu/arcade_online.*`) asks for
 the `network` project; the app answers it with its lobby (`app/screen_online_lobby.cpp`), and when the lobby closes the
 menus open Arcade's own pages. The home screen's *Online battle* asks for the same project at once
 (`menu::ask_for_lan_battle`: the boot project's onLoad for a new game's open cars, then the saved game) and goes back to the
@@ -502,7 +503,8 @@ The Online Battle start page puts **Browse internet lobbies** directly between *
 code**. Choosing it scans the SpecII public directory on `gtmods.site` (UDP 47632), lists active sessions for the same
 disc, and lets the player join a selected lobby through the relay and code it advertises. Hosts publish their name, track,
 player count, and whether a race is underway. The list can be refreshed and paged; LAN discoveries remain on the start
-page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively).
+page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively). A listed race whose host lets
+people watch is watched instead of joined: `docs/specs/spectate.md`.
 
 ### Versions and updates
 

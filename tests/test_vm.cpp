@@ -213,6 +213,44 @@ TEST(vm_runs_a_block) {
     CHECK(vm.call(vm.attribute(vm.lookup("demo::p"), "sum"), {}).i == 7);
 }
 
+// module page { static current_car;  function price(car) { return current_car.car_code; } }
+// As Spec II's tune shop prices the rigidity refresh: by its page's car, nil while the page is not open.
+TEST(vm_lends_a_page_its_static) {
+    using V = script::Value;
+    script::Vm vm;
+    vm.run(block(2, {module({"page"}), in(Op::StaticDefine, "current_car"),
+                     function(Op::FunctionDefine, "price", {"car"}, 2,
+                              {name(1, "current_car"), in(Op::Eval), in(Op::AttributePush, "car_code"), in(Op::Eval), in(Op::Pop), in(Op::SetState, 1)}),
+                     in(Op::SetState, 0)}));
+    auto car = [](const char* code) {
+        auto m = std::make_shared<script::Module>();
+        m->name = "car", m->define("car_code", V::string(code));
+        return V::of(script::Kind::Module, m);
+    };
+    const V a = car("ka_01"), b = car("copen_02");
+    auto price = [&] {
+        try {
+            return vm.call(vm.lookup("page::price"), std::span<const V>(&a, 1)).as_string();
+        } catch (const script::ScriptError&) {
+            return std::string("error");
+        }
+    };
+    CHECK(price() == "error");
+    {
+        const script::HeldStatic lent(vm, "page", "current_car", a);
+        CHECK(lent.held() && price() == "ka_01");
+        {
+            const script::HeldStatic other(vm, "page", "current_car", b);
+            CHECK(price() == "copen_02");
+        }
+        CHECK(price() == "ka_01");
+    }
+    CHECK(vm.lookup("page::current_car").is_nil() && price() == "error");
+    // A page without it, and no such page: nothing is made.
+    CHECK(!script::HeldStatic(vm, "page", "other", a).held() && vm.lookup("page::other").is_nil());
+    CHECK(!script::HeldStatic(vm, "nowhere", "current_car", a).held() && vm.lookup("nowhere").is_nil());
+}
+
 TEST(vm_operators_and_builtins) {
     script::Vm vm;
     using V = script::Value;
