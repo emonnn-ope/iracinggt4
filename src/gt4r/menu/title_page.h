@@ -15,7 +15,8 @@ class Runtime;
 struct LiveWidget;
 
 // The arcade project loaded, before its onLoad. `leaderboard`: the app has the online leaderboard's page.
-void dress_title(Runtime& rt, LiveWidget& project, bool leaderboard);
+// `rspec`: R-Spec Settings right above Options, which asks for the app's own menu (Runtime::take_rspec_asked).
+void dress_title(Runtime& rt, LiveWidget& project, bool leaderboard, bool rspec = false);
 
 // Around the title's onInitialize (nothing on any other page): Resume race in the list or not, then the first choice, which stays
 // Arcade Mode.

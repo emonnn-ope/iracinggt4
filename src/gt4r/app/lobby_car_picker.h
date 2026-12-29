@@ -17,6 +17,10 @@
 
 namespace gt4r {
 
+// What a car's box says (lobby.ad showInfo): its power, top speed, year, drive, weight and torque, "" for one not known. The
+// figures are those given (a garage car's as built), in PS, km/h, kg and kgf.m.
+std::array<std::string, 6> car_facts(const CarCatalog::Car& car, float ps, float kmh, float kg, float kgfm);
+
 class LobbyCarPicker {
 public:
     LobbyCarPicker(App& app, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen);
@@ -34,7 +38,7 @@ public:
     struct Car {
         std::string label, name;
         int paint = 0;
-        std::vector<std::string> facts;         // its lines of text
+        std::array<std::string, 6> facts;       // car_facts
         std::array<float, 4> bars{-1, -1, -1, -1}; // car_performance's
     };
     const Car& car();

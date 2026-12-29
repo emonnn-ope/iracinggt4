@@ -237,5 +237,42 @@ class ClosedSessions(unittest.TestCase):
         self.assertEqual(d.relay_address("[::1]:5"), ("::1", 5))
 
 
+class Games(unittest.TestCase):
+    """Each game's lobbies are its own list's: the id a game sends keeps them apart."""
+
+    def ask(self, directory, kind, body):
+        sock = Sock()
+        directory.handle(sock, d.Directory._packet(kind, directory._cookie(ADDR, int(d.time.time() // 30)), body).ljust(1200, b"\0"), ADDR)
+        return sock.sent[-1]
+
+    def publish(self, directory, code, game):
+        text = d._string
+        body = (text("relay.gtmods.site:47631") + text(code) + text("Lobby") + text("ttr-us-1.00/3") + text("tt_tsukuba") + text("Tsukuba") +
+                bytes((1,)) + text("Rider") + bytes((0, 0, 6, 0)) + (text(game) if game else b""))
+        return self.ask(directory, d.PUBLISH, body)[5]
+
+    def codes(self, directory, game):
+        body = d._string("relay.gtmods.site") + d._string("ttr-us-1.00/3") + struct.pack("<H", 0) + (d._string(game) if game else b"")
+        packet = self.ask(directory, d.BROWSE, body)
+        self.assertEqual(packet[5], d.LISTINGS)
+        r, found = d.Reader(packet[14:]), []
+        r.u16(), r.u16()
+        for _ in range(r.u8()):
+            r.string()
+            found.append(r.string())
+            r.string(), r.string(), r.string(), r.take(3)
+        return found
+
+    def test_tourist_trophy_has_its_own_list(self):
+        directory = d.Directory()
+        self.assertEqual(self.publish(directory, "ABCD2345", "tt-rspec"), d.ACK)
+        self.assertEqual(self.publish(directory, "EFGH2345", ""), d.ACK)
+        self.assertEqual(self.publish(directory, "JKLM2345", "another"), d.ERROR)
+        self.assertEqual(self.codes(directory, "tt-rspec"), ["ABCD2345"])
+        self.assertEqual(self.codes(directory, ""), ["EFGH2345"])
+        lobby = directory.snapshot({"game": ["tt-rspec"]})["lobbies"][0]
+        self.assertEqual((lobby["game"], lobby["join_link"]), ("Tourist Trophy R-Spec", "ttr://join/ABCD2345?server=relay.gtmods.site"))
+
+
 if __name__ == "__main__":
     unittest.main()

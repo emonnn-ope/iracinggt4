@@ -37,6 +37,7 @@ GAMES = {
     "gt3r": ("GT3-Revisited", "gt3r"),
     "gt4r": ("GT4-Revisited", "gt4r"),
     "gt4r-specii": ("GT4 SpecII Revisited", "gt4specii"),
+    "tt-rspec": ("Tourist Trophy R-Spec", "ttr"),
 }
 DEFAULT_GAME = "gt4r-specii"
 

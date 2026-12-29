@@ -59,6 +59,8 @@ feeds; the races' traffic is not held to it. A spectator is forgotten 15 s after
   reads that link as a plain join link.
 * In the race: L1 / R1 (or Up / Down) change the car, Cross or Triangle the view (the replay's TV cameras, or a chase view), Square
   hides the hints, Start asks to leave. It opens on the TV cameras, the leader first.
+* A spectator's game keeps no replay of the race (the racers' do: `net.md` "The replay"). A race asked to be watched while a
+  replay is open over the lobby waits until the replay is closed.
 
 ## Where it is
 

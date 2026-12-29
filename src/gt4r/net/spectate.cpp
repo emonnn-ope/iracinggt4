@@ -49,6 +49,7 @@ Bytes encode_card(const WatchCard& c) {
         w.u16_(u16(choice.data.size())); // (its reader takes what follows as sections of its own)
         w.bytes(choice.data);
     }
+    if (!c.course_digest.empty()) w.str(c.course_digest);
     return std::move(w.data);
 }
 
@@ -77,6 +78,8 @@ std::optional<WatchCard> decode_card(ByteSpan data) {
         if (!read_choice(in, car.choice)) return std::nullopt;
         c.cars.push_back(std::move(car));
     }
+    if (r.remaining()) c.course_digest = r.str();
+    if (!r.ok()) return std::nullopt;
     return c;
 }
 

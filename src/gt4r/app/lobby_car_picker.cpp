@@ -32,6 +32,18 @@ int color_of(const std::array<u8, 3>& c) { return int(c[0]) | int(c[1]) << 8 | i
 
 } // namespace
 
+std::array<std::string, 6> car_facts(const CarCatalog::Car& car, float ps, float kmh, float kg, float kgfm) {
+    std::array<std::string, 6> f;
+    if (ps > 0) f[0] = std::to_string(hp(ps)) + " HP (" + number(ps) + " PS)";
+    if (kmh > 0) f[1] = number(kmh) + " km/h (" + number(kmh * 0.621371f) + " mph)";
+    if (car.year > 0) f[2] = std::to_string(car.year);
+    f[3] = car.layout();
+    if (car.race_car()) f[3] += (f[3].empty() ? "" : "   ") + std::string("Race car");
+    if (kg > 0) f[4] = number(kg) + " kg";
+    if (kgfm > 0) f[5] = number(kgfm) + " kgfm";
+    return f;
+}
+
 LobbyCarPicker::LobbyCarPicker(App& app, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen)
     : app_(app), cars_(std::move(cars)), o_(std::move(options)), chosen_(std::move(chosen)) {
     for (const CarCatalog::Car& c : cars_->cars())
@@ -164,10 +176,10 @@ void LobbyCarPicker::add_cars(menu::LobbyRows& rows, bool speeds) {
         const Entry& e = list_[i];
         menu::LobbyRow& r = rows.emplace_back();
         r.label = e.car->name, r.opens = e.garage < 0 && o_.colors;
-        int ps = cars_->display_ps(*e.car);
+        float ps = cars_->display_ps(*e.car);
         if (e.garage >= 0) {
             const CarPickerOptions::GarageCar& g = o_.garage[size_t(e.garage)];
-            if (int(g.power_ps) > 0) ps = int(g.power_ps);
+            if (g.power_ps > 0) ps = g.power_ps; // (with its fraction: rounded once, in HP)
             r.mark = std::find(garage_favorites_.begin(), garage_favorites_.end(), garage_key(e.garage)) != garage_favorites_.end();
             r.detail = "Garage", r.note = "Race it as built.   Square: favorite or not.";
         } else {
@@ -178,7 +190,7 @@ void LobbyCarPicker::add_cars(menu::LobbyRows& rows, bool speeds) {
         }
         if (speeds)
             if (const float kmh = speed_of(e.car); kmh > 0) r.value = number(kmh) + " km/h   ";
-        r.value += ps > 0 ? std::to_string(hp(float(ps))) + " HP" : "- HP";
+        r.value += ps > 0 ? std::to_string(hp(ps)) + " HP" : "- HP";
         if (e.car->layout()[0]) r.value += std::string("   ") + e.car->layout();
     }
 }
@@ -218,8 +230,8 @@ void LobbyCarPicker::find() {
     list_.clear();
     const std::string q = lower(query_);
     for (const CarCatalog::Car* c : allowed_) {
-        const int ps = cars_->display_ps(*c);
-        if (max_power_ && (ps <= 0 || float(ps) * 0.98619f > float(kPowers[max_power_]) + 0.5f)) continue;
+        const float ps = max_power_ ? cars_->display_ps(*c) : 0.0f;
+        if (max_power_ && (ps <= 0 || ps * 0.98619f > float(kPowers[max_power_]) + 0.5f)) continue;
         if (drive_ && c->drivetrain != kDrives[drive_]) continue;
         if (race_only_ && !c->race_car()) continue;
         if (!q.empty() && lower(c->name).find(q) == std::string::npos && lower(c->maker).find(q) == std::string::npos && lower(c->label).find(q) == std::string::npos) continue;
@@ -245,7 +257,7 @@ void LobbyCarPicker::sort_by_speed(std::vector<Entry>& cars, bool fastest_first)
         const float x = speed_of(a.car), y = speed_of(b.car);
         if ((x > 0) != (y > 0)) return x > 0;
         if (x != y) return fastest_first ? x > y : x < y;
-        const int p = cars_->display_ps(*a.car), q = cars_->display_ps(*b.car);
+        const float p = cars_->display_ps(*a.car), q = cars_->display_ps(*b.car);
         if (p != q) return fastest_first ? p > q : p < q;
         return a.car->name < b.car->name;
     });
@@ -370,24 +382,15 @@ const LobbyCarPicker::Car& LobbyCarPicker::car() {
     if (!c) return car_;
     car_.label = c->label, car_.name = c->name, car_.paint = paint;
     CarCatalog::Stats stats = cars_->stats(c->label);
-    float ps = cars_->display_ps(*c) > 0 ? float(cars_->display_ps(*c)) : stats.power_ps;
+    float ps = cars_->display_ps(*c);
     if (garage >= 0) { // as built
         const CarPickerOptions::GarageCar& g = o_.garage[size_t(garage)];
-        if (g.power_ps > 0) ps = float(g.power_ps);
+        if (g.power_ps > 0) ps = g.power_ps;
         if (g.weight_kg > 0) stats.weight_kg = float(g.weight_kg);
         if (g.top_speed_kmh > 0) stats.top_speed_kmh = g.top_speed_kmh;
+        if (g.torque_kgfm > 0) stats.torque_kgfm = g.torque_kgfm;
     }
-    std::string first = c->maker;
-    const auto more = [](std::string& s, const std::string& t) { if (!t.empty()) s += (s.empty() ? "" : "   ") + t; };
-    more(first, c->year > 0 ? std::to_string(c->year) : "");
-    more(first, c->race_car() ? "Race car" : "");
-    if (!first.empty()) car_.facts.push_back(first);
-    if (ps > 0) car_.facts.push_back(std::to_string(hp(ps)) + " HP (" + number(ps) + " PS)");
-    if (stats.top_speed_kmh > 0) car_.facts.push_back(number(stats.top_speed_kmh) + " km/h (" + number(stats.top_speed_kmh * 0.621371f) + " mph) est.");
-    std::string last = c->layout();
-    more(last, stats.weight_kg > 0 ? number(stats.weight_kg) + " kg" : "");
-    more(last, stats.torque_kgfm > 0 ? number(stats.torque_kgfm) + " kgfm" : "");
-    if (!last.empty()) car_.facts.push_back(last);
+    car_.facts = car_facts(*c, ps, stats.top_speed_kmh, stats.weight_kg, stats.torque_kgfm);
     car_.bars = car_performance(*cars_, *c, stats, ps);
     return car_;
 }

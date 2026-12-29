@@ -5,7 +5,7 @@ on:
   # packages and reads the checks from its commit's push run: job `checked`).
   # While the repository is private (no Actions minutes), pushes to master build nothing; tags and manual runs still do.
   push:
-    branches: [master, ReSpecII]
+    branches: [master, main]
     tags: ['v*']
   pull_request:
     types: [opened, synchronize, reopened, closed] # closed: cancels the pull request's run (no jobs run)
@@ -96,7 +96,7 @@ jobs:
   # The standalone UDP relay daemon has no SDL/game dependencies. Build it on Actions with
   # ccache so it can be installed on the user's VPS without compiling there.
   relay-linux:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/ReSpecII') || (github.event_name == 'workflow_dispatch' && !inputs.nightly && inputs.platforms == 'linux')
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && !inputs.nightly && inputs.platforms == 'linux')
     runs-on: ubuntu-24.04
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -166,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.ref == 'refs/heads/ReSpecII' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ReSpecII')) && '["ubuntu-24.04"]' || inputs.platforms == 'windows' && '["windows-2022"]' || inputs.platforms == 'macos' && '["macos-15"]' || inputs.platforms == 'linux' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2022", "macos-15"]') }}
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'main')) && '["ubuntu-24.04"]' || inputs.platforms == 'windows' && '["windows-2022"]' || inputs.platforms == 'macos' && '["macos-15"]' || inputs.platforms == 'linux' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2022", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -212,18 +212,18 @@ jobs:
           ccache -z
           cmake --build build --target gt4r gt4tool gt4r_tests
           ccache -s
-      # Pull requests do not save a cache; master and ReSpecII keep reusable Linux compiler caches.
+      # Pull requests do not save a cache; master and main keep reusable Linux compiler caches.
       - name: Compiler cache (save)
-        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/ReSpecII'
+        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4
         with:
           path: .ccache
           key: ${{ steps.ccache.outputs.cache-primary-key }}
       - name: Unit tests (no disc image)
         run: ctest --test-dir build -C Release --output-on-failure --verbose # (the tests run, skipped and failed, at the end)
-      # ReSpecII's Linux test build is available for local smoke testing; it contains binaries only, never game data.
+      # main's Linux test build is available for local smoke testing; it contains binaries only, never game data.
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/ReSpecII' && runner.os == 'Linux'
+        if: github.ref == 'refs/heads/main' && runner.os == 'Linux'
         with:
           name: gt4r-linux-test-${{ github.sha }}
           path: |
@@ -238,7 +238,7 @@ jobs:
   # with HTTP 429).
   android:
     needs: changes
-    if: github.event_name != 'schedule' && !inputs.nightly && github.event.action != 'closed' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (github.event_name != 'push' || !github.event.repository.private) && !(github.ref == 'refs/heads/ReSpecII' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ReSpecII')) && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'android') && needs.changes.outputs.code == 'true'
+    if: github.event_name != 'schedule' && !inputs.nightly && github.event.action != 'closed' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (github.event_name != 'push' || !github.event.repository.private) && !(github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'main')) && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'android') && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     env:
       GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-home
@@ -315,7 +315,7 @@ jobs:
   # generator, as the players do.
   ios:
     needs: changes
-    if: github.event_name != 'schedule' && !inputs.nightly && github.event.action != 'closed' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (github.event_name != 'push' || !github.event.repository.private) && !(github.ref == 'refs/heads/ReSpecII' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'ReSpecII')) && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos') && needs.changes.outputs.code == 'true'
+    if: github.event_name != 'schedule' && !inputs.nightly && github.event.action != 'closed' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (github.event_name != 'push' || !github.event.repository.private) && !(github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'main')) && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos') && needs.changes.outputs.code == 'true'
     runs-on: macos-15
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -390,7 +390,7 @@ jobs:
   # nightly's players, and the nightly plays online with its x.y's releases (docs/specs/net.md
   # "Versions and updates").
   nightly:
-    if: github.ref != 'refs/heads/ReSpecII' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
+    if: github.ref != 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -509,7 +509,7 @@ jobs:
     if: >-
       !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') && needs.nightly.result != 'failure' &&
       (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && !inputs.nightly && inputs.platforms != 'android' && inputs.platforms != 'ios' &&
-       !(github.ref == 'refs/heads/ReSpecII' && inputs.release_tag == '' && inputs.platforms != 'windows')) || needs.nightly.outputs.build == 'true')
+       !(github.ref == 'refs/heads/main' && inputs.release_tag == '' && inputs.platforms != 'windows')) || needs.nightly.outputs.build == 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -540,7 +540,7 @@ jobs:
         run: |
           name="${RELEASE_TAG:-${NIGHTLY:-$GITHUB_REF_NAME}}"
           prefix=gt4r
-          if [ "$GITHUB_REF" = refs/heads/ReSpecII ]; then prefix=gt4-specii; fi
+          if [ "$GITHUB_REF" = refs/heads/main ]; then prefix=gt4-specii; fi
           echo "PKG=$prefix-${name//\//-}-${{ matrix.name }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
@@ -579,7 +579,7 @@ jobs:
         shell: pwsh
         run: ./packaging/angle.ps1
       - name: ANGLE (Windows, save)
-        if: github.ref == 'refs/heads/ReSpecII' && runner.os == 'Windows' && steps.angle.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && runner.os == 'Windows' && steps.angle.outputs.cache-hit != 'true'
         continue-on-error: true # (the other Windows package may have saved it first)
         uses: actions/cache/save@v4
         with:
@@ -619,7 +619,7 @@ jobs:
           cmake --build build --config Release --parallel 4 --target gt4r gt4tool
           ccache -s
       - name: Compiler cache (save)
-        if: always() && github.ref == 'refs/heads/ReSpecII' && steps.ccache.outputs.cache-hit != 'true'
+        if: always() && github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ccache
@@ -755,7 +755,7 @@ jobs:
         run: |
           name="${RELEASE_TAG:-${NIGHTLY:-$GITHUB_REF_NAME}}"
           prefix=gt4r
-          if [ "$GITHUB_REF" = refs/heads/ReSpecII ]; then prefix=gt4-specii; fi
+          if [ "$GITHUB_REF" = refs/heads/main ]; then prefix=gt4-specii; fi
           echo "PKG=$prefix-${name//\//-}-android" >> "$GITHUB_ENV"
       - name: Release key present
         env:
@@ -819,13 +819,13 @@ jobs:
           GT4R_KEYSTORE="$RUNNER_TEMP/gt4r-release.jks" GT4R_KEY_ALIAS="$alias" ./gradlew --no-daemon assembleRelease -PcompilerLauncher=ccache
           ccache -s
       - name: Compiler cache (save)
-        if: always() && github.ref == 'refs/heads/ReSpecII' && steps.ccache.outputs.cache-hit != 'true'
+        if: always() && github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ccache
           key: ${{ steps.ccache.outputs.cache-primary-key }}
       - name: Gradle cache (save)
-        if: github.ref == 'refs/heads/ReSpecII' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -849,7 +849,7 @@ jobs:
             want=$(sed -n -E 's/^project\(GT4SpecIIRevisited VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
             echo "$badging" | grep -q "versionName='$want'" || { echo "::error::the APK's versionName is not $want (the version in CMakeLists.txt)"; exit 1; }
           fi
-          if [ "$GITHUB_REF" = refs/heads/ReSpecII ]; then
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
             echo "$badging" | grep -q "package: name='org.gt4revisited.gt4r.specii'" || { echo "::error::the APK does not have the side-by-side SpecII application ID"; exit 1; }
             echo "$badging" | grep -q "application-label:'GT4 R-Spec'" || { echo "::error::the APK launcher label is not GT4 R-Spec"; exit 1; }
           fi
@@ -910,7 +910,7 @@ jobs:
         run: |
           name="${RELEASE_TAG:-${NIGHTLY:-$GITHUB_REF_NAME}}"
           prefix=gt4r
-          if [ "$GITHUB_REF" = refs/heads/ReSpecII ]; then prefix=gt4-specii; fi
+          if [ "$GITHUB_REF" = refs/heads/main ]; then prefix=gt4-specii; fi
           echo "PKG=$prefix-${name//\//-}-quest" >> "$GITHUB_ENV"
       - name: Release key present
         env:
@@ -973,7 +973,7 @@ jobs:
           GT4R_KEYSTORE="$RUNNER_TEMP/gt4r-release.jks" GT4R_KEY_ALIAS="$alias" ./gradlew --no-daemon assembleRelease -Pquest -PcompilerLauncher=ccache
           ccache -s
       - name: Compiler cache (save)
-        if: always() && github.ref == 'refs/heads/ReSpecII' && steps.ccache.outputs.cache-hit != 'true'
+        if: always() && github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .ccache

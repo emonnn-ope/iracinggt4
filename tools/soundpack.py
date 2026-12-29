@@ -6,6 +6,7 @@ Needs Python 3.9+ and ffmpeg on the PATH. No other packages.
   soundpack.py info    BANK                      what is in an engine/exhaust bank
   soundpack.py unpack  BANK OUTDIR               a bank's loops as WAV files, named by their revs
   soundpack.py build   SRCDIR MODDIR --id N      SRCDIR/engine/*.wav and SRCDIR/exhaust/*.wav -> a mod's sound files
+  soundpack.py bank    SRCDIR OUT.engn           one folder of loops -> one bank, for a car's own [sounds]
   soundpack.py preview BANK OUT.wav              the bank swept from idle to its top revs
   soundpack.py fsb     FILE.fsb OUTDIR           sounds out of an Xbox 360 Forza .fsb (FM2-FM4, FH1, FH2)
   soundpack.py effect  IN.ins PROGRAM NEW.wav OUT.ins   replace one shared effect (turbo, blow-off, backfire...)
@@ -234,6 +235,15 @@ def cmd_build(a):
     print(f"{made} files in {out}\nIn the car's .ini:\n\n[powertrain]\nsound_id = {a.id}")
 
 
+def cmd_bank(a):
+    src, out = Path(a.srcdir), Path(a.out)
+    if not src.is_dir():
+        die(f"no folder {src}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(build_bank(src, a.volume, a.fade))
+    print(f"{out}\nIn the car's .ini, with the path from the mod's folder:\n\n[sounds]\nengine = sounds/{out.name}      (or exhaust = ...)")
+
+
 def cmd_preview(a):
     d, layers = parse_bank(a.bank)
     layers.sort(key=lambda l: l["rpm"])
@@ -369,6 +379,9 @@ def main():
     b.add_argument("--engine-volume", type=int, default=20000, help="0 to 32767 (default 20000)")
     b.add_argument("--exhaust-volume", type=int, default=24000, help="as the engine's (default 24000)")
     b.add_argument("--fade", type=float, default=0, metavar="MS", help="crossfade each loop's end into its start")
+    k = add("bank", cmd_bank, "srcdir", "out")
+    k.add_argument("--volume", type=int, default=24000, help="0 to 32767 (default 24000; an engine's 20000)")
+    k.add_argument("--fade", type=float, default=0, metavar="MS", help="crossfade each loop's end into its start")
     v = add("preview", cmd_preview, "bank", "out")
     v.add_argument("--seconds", type=float, default=8)
     f = add("fsb", cmd_fsb, "fsb", "outdir")

@@ -211,6 +211,10 @@ TEST(net_spectate_card) {
     CHECK(d && d->disc == c.disc && d->course == c.course && d->lobby == c.lobby && d->round == 7 && d->no_nitrous && d->rules.laps == 5 && d->rules.tire_wear && d->rules.boost == 1);
     CHECK(d->cars.size() == 3 && d->cars[1].choice == c.cars[1].choice && d->cars[2].id == c.cars[2].id && d->cars[0].player == "Player0");
     CHECK(net::card_id(b) != 0 && net::card_id(b) == net::card_id(net::encode_card(*d)));
+    net::WatchCard modded = c; // (a race on a mod course: its digest after the rest)
+    modded.course_digest = std::string(64, 'c');
+    const std::optional<net::WatchCard> on_mod = net::decode_card(net::encode_card(modded));
+    CHECK(d->course_digest.empty() && on_mod && on_mod->course_digest == modded.course_digest && on_mod->cars.size() == 3);
     // Cut anywhere: nothing, and no crash. A course that would leave its folder: nothing.
     for (size_t n = 0; n < b.size(); ++n) CHECK(!net::decode_card(ByteSpan(b.data(), n)));
     c.course = "../secret";

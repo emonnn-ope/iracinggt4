@@ -2,6 +2,7 @@
 
 #include "test_framework.h"
 
+#include "gt4r/menu/power_parts.h"
 #include "gt4r/script/float_text.h"
 #include "gt4r/script/vm.h"
 
@@ -525,4 +526,62 @@ TEST(vm_float_texts_as_the_program) {
     auto call = [&](const script::Value& of, const char* method, std::vector<script::Value> args) { return vm.call(vm.attribute(of, method), args); };
     CHECK(call(script::Value::number(1.25f), "toString", {}).as_string() == "1.249999");
     CHECK(call(script::Value::string("%.2f"), "format", {script::Value::number(0.75f)}).as_string() == "0.74");
+}
+
+// An NA tune, a turbine kit and a supercharger stay on together, in the tune shop and on the settings page.
+TEST(vm_power_parts_go_together) {
+    using script::Args;
+    using script::Kind;
+    using script::Module;
+    using script::Value;
+    script::Vm vm;
+    std::map<int, int> fitted;
+    int wheels = 0, shown = 0;
+    auto module = [&](const std::shared_ptr<Module>& in, const char* name) {
+        auto m = std::make_shared<Module>();
+        m->name = name, m->parent = in;
+        in->define(name, Value::of(Kind::Module, m));
+        return m;
+    };
+    const auto car = std::make_shared<Module>();
+    const Value fit = script::Vm::native("setParts", [&](script::Vm&, const Value&, Args a) {
+        fitted[a[0].i] = a[1].i;
+        return Value{};
+    });
+    car->define("setParts", fit), car->define("changeParts", fit);
+    car->define("syncWheel", script::Vm::native("syncWheel", [&](script::Vm&, const Value&, Args) { return ++wheels, Value{}; }));
+    const Value car_value = Value::of(Kind::Module, car);
+    const Value disc = script::Vm::native("disc", [&](script::Vm&, const Value&, Args) { return fitted.clear(), Value{}; });
+    menu::stack_power_parts(vm); // (a project with neither page)
+
+    const auto shop = module(module(vm.root(), "GTmodeProject"), "TuningApplyRoot");
+    shop->define("set_parts_consistent", disc);
+    const auto setting = module(vm.root(), "SettingProject"), page = module(setting, "SettingRoot");
+    setting->define("current_car", car_value);
+    page->define("reflect_info", script::Vm::native("reflect_info", [&](script::Vm&, const Value&, Args) { return ++shown, Value{}; }));
+    const auto space = module(module(module(page, "ScrollWindow"), "clip"), "space");
+    const auto left = module(space, "VBox0"), right = module(space, "VBox1");
+    const std::shared_ptr<Module> lists[3] = {module(module(left, "NATUNE"), "OptionMenu"), module(module(right, "TURBINEKIT"), "OptionMenu"),
+                                              module(module(right, "SUPERCHARGER"), "OptionMenu")};
+    for (const auto& l : lists) l->define("onValueChanged", disc);
+    menu::stack_power_parts(vm);
+
+    auto buy = [&](int type, int category) {
+        const Value a[3] = {car_value, Value::integer(type), Value::integer(category)};
+        vm.call(vm.lookup("GTmodeProject::TuningApplyRoot::set_parts_consistent"), a);
+    };
+    buy(13, 3), buy(14, 2), buy(28, 1);
+    CHECK((fitted == std::map<int, int>{{13, 3}, {14, 2}, {28, 1}}) && wheels == 0);
+    buy(25, 4); // front tires bring the rear ones
+    CHECK(fitted[25] == 4 && fitted[26] == 4 && wheels == 1);
+
+    fitted.clear();
+    const int types[3] = {13, 14, 28};
+    for (int category : {1, 0}) // fitted, then taken off, each alone
+        for (int i = 0; i < 3; ++i) {
+            const Value a[2] = {Value{}, Value::integer(category)};
+            vm.call(lists[i]->find("onValueChanged")->value, a);
+            CHECK(fitted[types[i]] == category && fitted[types[2]] == (category ? i == 2 : i != 2));
+        }
+    CHECK(shown == 6);
 }

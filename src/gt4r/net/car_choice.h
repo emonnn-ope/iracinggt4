@@ -65,8 +65,10 @@ public:
     // than its owner's.
     std::string problem(const CarChoice& c) const;
     // The menus' figures of the car as raced: its power (PS) and weight (kg); 0 when it cannot be built.
-    int power(const CarChoice& c) const;
+    int power(const CarChoice& c) const; // whole PS, the fraction dropped (the host's power limit)
+    float power_ps(const CarChoice& c) const; // to a hundredth, as the garage keeps it (the figure shown)
     int weight(const CarChoice& c) const;
+    float torque(const CarChoice& c) const; // its peak, kgf.m
     // Its estimated top speed (km/h) as it races (a garage car's tuned), 0 when it cannot be built.
     int top_speed(const CarChoice& c) const;
     // The car's tire kinds as raced on a paved course, front and rear (sim::tire_kind; -1: none or no such car).

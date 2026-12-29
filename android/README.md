@@ -1,6 +1,6 @@
 # Android build
 
-On the `ReSpecII` branch, the release app is named **GT4 R-Spec** and uses application ID
+On the `main` branch, the release app is named **GT4 R-Spec** and uses application ID
 `org.gt4revisited.gt4r.specii`; it installs beside the separate GT4 Revisited app with separate saves and settings.
 
 GT4 R-Spec for Android phones and tablets: one APK for arm64-v8a and x86_64, Android 7.0
@@ -66,6 +66,22 @@ took against three quarters of a frame at the rate the frames are shown (`src/gt
 so the CPU's clocks are raised when frames run late and lowered when they have time to spare.
 `gt4r.log` says which: "Performance hint: … ms of the game thread's work a frame", or "not offered
 by this system".
+
+**Settings › Display › Thermal control** defaults to **Automatic** (`[video] thermal = auto`).
+The 90 and 120 fps targets appear only on displays with matching modes at the current resolution.
+**Unlimited** requests the fastest mode. With Automatic, it caps rendering at that mode's refresh
+rate even with VSync off. Android can decline or delay a refresh request.
+
+Automatic uses Android's thermal status and forecast when available. As the phone warms up, the
+game can lower high targets in steps down to 60 fps. It tries faster rates again as the phone cools.
+The 30 and 60 fps targets keep their selected limits. Choose **Off** with **Unlimited** and
+**Lowest input delay** to run without a software cap or VSync. Both the performance benchmark in
+Settings and `--benchmark` run without thermal control.
+
+During active races and replays, `gt4r.log` records one `Race perf` line about every three seconds.
+It reports average and worst frame time, CPU time before present, time spent presenting, and thermal
+status even with thermal control off. GPU fence samples can include display pacing. Clock readings
+and thermal headroom appear only when available. Benchmarks keep their own measurements.
 
 The user data folder (settings, saves, mods, screenshots, `gt4r.log`) is the app's own storage;
 the Files app shows it as "GT4 R-Spec".
