@@ -1,32 +1,228 @@
-name: apk-hud
+name: Build iRacing-style HUD mod
+
 on:
+  workflow_dispatch:
   push:
     branches: [hud]
-  workflow_dispatch:
+    paths:
+      - '.github/workflows/hud-iracing-edit.yml'
+      - 'src/gt4r/race/mod_hud.cpp'
+      - 'src/gt4r/app/race_hud.cpp'
+
+permissions:
+  contents: read
+
 jobs:
-  apk:
-    runs-on: ubuntu-24.04
+  build-hud-mod:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: kunci-apk-hud
-      - uses: actions/setup-java@v4
-        with:
-          distribution: zulu
-          java-version: 21
-      - name: NDK, CMake, SDL
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Create a standalone HUD mod using the game's documented HUD-mod format.
+      # The layout is 640x480 and only replaces the bottom-center telemetry panel.
+      - name: Create iRacing-style telemetry HUD
+        shell: bash
         run: |
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
-          android/fetch-sdl.sh
-      - name: Build APK
-        working-directory: android
-        run: ./gradlew --no-daemon assembleDebug -Pabis=arm64-v8a
-      - uses: actions/upload-artifact@v4
+          set -euo pipefail
+          mkdir -p build/iracing-telemetry/huds/iracing-telemetry
+          cat > build/iracing-telemetry/mod.ini <<'EOF'
+          [mod]
+          name = iRacing Telemetry HUD
+          version = 1.0
+          author = emonnn-ope
+          description = Bottom-center iRacing-inspired telemetry panel for GT4 R-Spec.
+          EOF
+          cat > build/iracing-telemetry/huds/iracing-telemetry/hud.ini <<'EOF'
+          ; 640x480 HUD canvas. Parts are drawn in file order.
+          ; This mod focuses on the bottom-center telemetry panel.
+          [hud]
+          name = iRacing Telemetry
+          author = emonnn-ope
+
+          ; Dark telemetry panel
+          [box telemetry]
+          x = 224
+          y = 396
+          w = 192
+          h = 70
+          color = #080B10E8
+          option = meter
+
+          ; RPM shift lights
+          [box shift 1]
+          x = 232
+          y = 401
+          w = 10
+          h = 4
+          color = #37E66E
+          when = revs >= 0.55
+          option = meter
+
+          [box shift 2]
+          x = 244
+          y = 401
+          w = 10
+          h = 4
+          color = #37E66E
+          when = revs >= 0.62
+          option = meter
+
+          [box shift 3]
+          x = 256
+          y = 401
+          w = 10
+          h = 4
+          color = #37E66E
+          when = revs >= 0.69
+          option = meter
+
+          [box shift 4]
+          x = 268
+          y = 401
+          w = 10
+          h = 4
+          color = #37E66E
+          when = revs >= 0.76
+          option = meter
+
+          [box shift 5]
+          x = 280
+          y = 401
+          w = 10
+          h = 4
+          color = #F5D228
+          when = revs >= 0.83
+          option = meter
+
+          [box shift 6]
+          x = 292
+          y = 401
+          w = 10
+          h = 4
+          color = #F5D228
+          when = revs >= 0.90
+          option = meter
+
+          [box shift 7]
+          x = 304
+          y = 401
+          w = 10
+          h = 4
+          color = #E63232
+          when = revs >= 0.96
+          option = meter
+
+          ; Throttle / brake traces
+          [bar throttle]
+          x = 232
+          y = 411
+          w = 90
+          h = 3
+          value = throttle
+          color = #37E66E
+          back = #26313A
+          option = meter
+
+          [bar brake]
+          x = 232
+          y = 418
+          w = 90
+          h = 3
+          value = brake
+          color = #E63232
+          back = #26313A
+          option = meter
+
+          ; Brake and throttle vertical indicators
+          [bar brake meter]
+          x = 326
+          y = 411
+          w = 5
+          h = 42
+          value = brake
+          toward = up
+          color = #E63232
+          back = #303640
+          option = meter
+
+          [bar throttle meter]
+          x = 334
+          y = 411
+          w = 5
+          h = 42
+          value = throttle
+          toward = up
+          color = #37E66E
+          back = #303640
+          option = meter
+
+          ; Gear and speed
+          [text gear]
+          x = 354
+          y = 438
+          text = {gear}
+          font = big_digits
+          size = 150
+          align = center
+          color = #FFFFFF
+          option = meter
+
+          [text speed]
+          x = 392
+          y = 434
+          text = {speed}
+          font = digits
+          size = 105
+          align = right
+          color = #FFFFFF
+          option = meter
+
+          [text speed unit]
+          x = 412
+          y = 451
+          text = {speed_unit}
+          font = text
+          size = 58
+          align = right
+          color = #AAB2BC
+          option = meter
+
+          ; Fuel readout
+          [text fuel]
+          x = 232
+          y = 461
+          text = FUEL {fuel}%
+          font = text
+          size = 58
+          color = #C9D1DA
+          when = has_fuel
+          option = meter
+
+          ; Tire temperatures
+          [tires temperatures]
+          x = 424
+          y = 400
+          w = 38
+          h = 64
+          when = has_tires
+          option = meter
+          EOF
+
+      - name: Validate HUD files exist
+        run: |
+          test -s build/iracing-telemetry/mod.ini
+          test -s build/iracing-telemetry/huds/iracing-telemetry/hud.ini
+
+      - name: Package HUD mod
+        run: |
+          cd build/iracing-telemetry
+          zip -qr ../../iracing-telemetry-hud-mod.zip .
+
+      - name: Upload HUD mod artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: gt4r-hud-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-# SELESAI
+          name: iracing-telemetry-hud-mod
+          path: iracing-telemetry-hud-mod.zip
+          if-no-files-found: error
+          retention-days: 14
