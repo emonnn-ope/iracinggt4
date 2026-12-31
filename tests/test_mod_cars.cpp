@@ -151,13 +151,16 @@ TEST(mod_car_file) {
         const auto side = [&](const std::string& text) {
             const auto d = db::parse_mod_car(text, &error);
             CHECK(d);
-            return d ? d->driver_left() : std::nullopt;
+            return d ? d->driver_side() : std::nullopt;
         };
         CHECK(!side(base));
-        CHECK(side(base + "[model]\ndriver = left\n") == true && side(base + "[model]\ndriver = Right\n") == false);
-        CHECK(side(base + "driver_side = LEFT\n") == true && side(base + "driver_side = right\n") == false);
-        CHECK(side(base + "driver_side = left\n[model]\ndriver = right\n") == false);
-        CHECK(side("[model]\ndriver = left\n" + base) == true); // ([model] first in the file: it still counts)
+        CHECK(side(base + "[model]\ndriver = left\n") == -1 && side(base + "[model]\ndriver = Right\n") == 1);
+        CHECK(side(base + "driver_side = LEFT\n") == -1 && side(base + "driver_side = right\n") == 1);
+        CHECK(side(base + "driver_side = left\n[model]\ndriver = right\n") == 1);
+        CHECK(side("[model]\ndriver = left\n" + base) == -1); // ([model] first in the file: it still counts)
+        for (const char* const middle : {"center", "Centre", "CENTER"})
+            CHECK(side(base + "driver_side = " + middle + "\n") == 0 && side(base + "[model]\ndriver = " + middle + "\n") == 0);
+        CHECK(side(base + "driver_side = left\n[model]\ndriver = center\n") == 0);
         // (the same key's yes and no, the figure shown or left out, name no side)
         CHECK(!side(base + "[model]\ndriver = no\n") && !side(base + "[model]\ndriver = yes\n"));
         const auto sided = db::parse_mod_car(base + "[model]\ndriver = left\n", &error);
@@ -996,11 +999,12 @@ TEST(mod_car_body) {
     }
     if (own && own->paint) CHECK(std::fabs((*own->paint)[0] - 0xE7 / 255.0f) < 1e-6f);
     // Its driver's side: [model] driver over [car] driver_side, and only for a body of its own (a stretched body car keeps its seat).
-    CHECK(own && own->driver_left && *own->driver_left);
+    CHECK(own && own->driver_side == -1);
     if (own) {
-        race::ModCarBody right = *own, unset = *own;
-        right.driver_left = false, unset.driver_left.reset();
+        race::ModCarBody right = *own, middle = *own, unset = *own;
+        right.driver_side = 1, middle.driver_side = 0, unset.driver_side.reset();
         CHECK(right.key() != own->key() && unset.key() != own->key() && unset.key() != right.key());
+        CHECK(middle.key() != own->key() && middle.key() != right.key() && middle.key() != unset.key());
     }
     for (const db::ModCarStatus& s : sdb.mod_cars().statuses())
         if (s.label == "gt4r_test_long_26")
@@ -1008,7 +1012,7 @@ TEST(mod_car_body) {
     // Stretched: from the donor's dimensions to the car's.
     const std::optional<race::ModCarBody> longer = race::mod_car_body(sdb, "gt4r_test_long_26", false, 0, 0);
     CHECK(longer && !longer->glb && longer->fit);
-    CHECK(longer && !longer->driver_left);
+    CHECK(longer && !longer->driver_side);
     if (longer && longer->fit) {
         CHECK(longer->fit->to_length == 5200 && longer->fit->to_wheelbase == 3100 && longer->fit->to_height == 1250);
         CHECK(std::fabs(longer->fit->to_width - longer->fit->from_width) < 1); // (the width the donor's)

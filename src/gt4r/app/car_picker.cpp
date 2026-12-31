@@ -365,6 +365,13 @@ bool CarCatalog::warm(int budget_us) const {
     return warmed_ >= cars_.size();
 }
 
+std::string CarCatalog::course_page(const std::string& label) const {
+    if (impl_->editor)
+        for (const menu::SaveEditor::Course& c : impl_->editor->courses())
+            if (c.label == label) return c.page;
+    return {};
+}
+
 std::string CarCatalog::name(const std::string& label) const {
     const Car* c = find(label);
     return c ? c->name : label;
@@ -429,6 +436,18 @@ class CarPickerScreen : public Screen {
 public:
     CarPickerScreen(std::shared_ptr<CarCatalog> cars, CarPickerOptions o, std::function<void(const PickedCar&)> chosen)
         : cars_(std::move(cars)), o_(std::move(o)), chosen_(std::move(chosen)) {
+        gather();
+        // GT3-style flow: start on the makers grid, the current car's maker highlighted.
+        mode_ = Mode::Grid;
+        if (const CarCatalog::Car* now = cars_->find(o_.now.label)) highlight_maker(now->maker.empty() ? std::string("Other") : now->maker);
+    }
+    void highlight_maker(const std::string& name) {
+        for (size_t i = 0; i < makers_list_.size(); ++i)
+            if (makers_list_[i].name == name) grid_sel_ = int(i);
+    }
+    // The cars that may be chosen, and their makers.
+    void gather() {
+        makers_.clear(), allowed_.clear(), makers_list_.clear();
         for (const CarCatalog::Car& c : cars_->cars())
             if (!o_.allowed || o_.allowed(c)) {
                 makers_[c.maker.empty() ? std::string("Other") : c.maker].push_back(&c);
@@ -446,11 +465,36 @@ public:
         std::sort(makers_list_.begin(), makers_list_.end(), [](const MakerInfo& a, const MakerInfo& b) {
             return lower_name(a.name) < lower_name(b.name);
         });
-        // GT3-style flow: start on the makers grid, the current car's maker highlighted.
-        mode_ = Mode::Grid;
-        if (const CarCatalog::Car* now = cars_->find(o_.now.label))
-            for (size_t i = 0; i < makers_list_.size(); ++i)
-                if (makers_list_[i].name == (now->maker.empty() ? std::string("Other") : now->maker)) grid_sel_ = int(i);
+    }
+    // The cars that may be chosen have changed: the page in view again, on the same car or maker where it still has it.
+    void regather() {
+        const std::string maker = size_t(grid_sel_) < makers_list_.size() ? makers_list_[size_t(grid_sel_)].name : std::string();
+        const bool cars = mode_ == Mode::MakerCars;
+        const CarCatalog::Car* at = cars ? (size_t(gt3_index_) < list_.size() ? list_[size_t(gt3_index_)] : nullptr) : car_at(rows_.selected);
+        const int paint = gt3_paint_;
+        gather();
+        grid_sel_ = std::clamp(grid_sel_, 0, std::max(0, int(makers_list_.size()) - 1));
+        highlight_maker(maker);
+        if (car_ && o_.allowed && !o_.allowed(*car_)) car_ = nullptr, rows_.selected = car_row_;
+        if (cars) {
+            if (!makers_.count(maker)) {
+                mode_ = Mode::Grid, list_.clear();
+                return;
+            }
+            open_maker(maker);
+            for (size_t i = 0; i < list_.size(); ++i)
+                if (list_[i] == at) gt3_index_ = int(i), gt3_paint_ = paint;
+            if (list_[size_t(gt3_index_)] != at) gt3_paint_reset();
+            return;
+        }
+        if (mode_ == Mode::Find) refresh_find();
+        else if (mode_ == Mode::List) open_list(list_title_);
+        else return;
+        if (car_) return;
+        const int first = mode_ == Mode::Find ? kFindRows : 0;
+        const auto it = std::find(list_.begin(), list_.end(), at);
+        if (at && it != list_.end()) rows_.selected = first + int(it - list_.begin());
+        else rows_.selected = std::clamp(rows_.selected, 0, std::max(0, first + int(list_.size()) - 1));
     }
 
     void on_event(App&, const SDL_Event& e) override {
@@ -465,6 +509,7 @@ public:
         cars_->warm(2000);
         if (o_.keep_open && !o_.keep_open(app)) return app.pop();
         load_lists(app);
+        if (o_.refresh && o_.refresh(o_)) regather();
         if (typing_) return edit(app);
         if (!car_ && (mode_ == Mode::Grid || mode_ == Mode::MakerCars)) return update_gt3(app);
         if (!car_ && !typing_ && (app.menu().pressed(PadButton::L2) || app.menu().pressed(PadButton::R2))) {
@@ -515,7 +560,7 @@ public:
         if (!car_ && mode_ == Mode::MakerCars) return render_maker_cars(app, ui);
         build();
         hits_.clear();
-        page_header(app, ui, o_.title, car_ ? car_->name : mode_ == Mode::Makers ? std::string("Makers") : list_title_);
+        page_header(app, ui, o_.title, side(car_ ? car_->name : mode_ == Mode::Makers ? std::string("Makers") : list_title_));
         // The tab bar stays on every list (not on a car's colors), so L2/R2 always show where they lead.
         top_ = car_ ? 28 : 50;
         if (!car_) draw_tabs(ui, tab_);
@@ -531,6 +576,7 @@ public:
 
 private:
     enum class Mode { Makers, List, Find, Grid, MakerCars };
+    std::string side(const std::string& page) const { return o_.remark.empty() ? page : o_.remark + "    " + page; } // the header's right side
     struct Logo {
         SDL_Texture* texture = nullptr;
         int w = 0, h = 0;
@@ -815,7 +861,7 @@ private:
                 return;
             }
             if (a.kind == Kind::Wheel && mode_ == Mode::Grid) {
-                grid_sel_ = std::clamp(grid_sel_ - int(a.wheel) * 4, 0, int(makers_list_.size()) - 1);
+                grid_sel_ = std::clamp(grid_sel_ - int(a.wheel) * 4, 0, std::max(0, int(makers_list_.size()) - 1));
                 continue;
             }
             if (a.kind == Kind::Wheel && mode_ == Mode::MakerCars) {
@@ -827,7 +873,7 @@ private:
             if (a.kind == Kind::Drag || a.kind == Kind::DragEnd) {
                 if (mode_ == Mode::Grid) {
                     if (const int by = grid_drag_.feed(a, gt3r::UiRect{16, 50, 578, 272}, 68))
-                        grid_sel_ = std::clamp(grid_sel_ - by * 4, 0, int(makers_list_.size()) - 1);
+                        grid_sel_ = std::clamp(grid_sel_ - by * 4, 0, std::max(0, int(makers_list_.size()) - 1));
                 } else if (!list_.empty() && a.sx < 160 && a.sy >= 82 && a.sy < 262) {
                     const int n = int(cars_->paints(list_[size_t(gt3_index_)]->label).size());
                     if (const int by = paint_drag_.feed(a, true, 30))
@@ -856,9 +902,9 @@ private:
                 } else if (hit->id == 3 && mode_ == Mode::MakerCars) gt3_paint_ = hit->arg;
                 else if (hit->id == 4 && mode_ == Mode::MakerCars) gt3_choose();
                 else if (hit->id == 10 && mode_ == Mode::Grid)
-                    grid_sel_ = std::clamp(grid_sel_ - 16, 0, int(makers_list_.size()) - 1);
+                    grid_sel_ = std::clamp(grid_sel_ - 16, 0, std::max(0, int(makers_list_.size()) - 1));
                 else if (hit->id == 11 && mode_ == Mode::Grid)
-                    grid_sel_ = std::clamp(grid_sel_ + 16, 0, int(makers_list_.size()) - 1);
+                    grid_sel_ = std::clamp(grid_sel_ + 16, 0, std::max(0, int(makers_list_.size()) - 1));
                 else if (hit->id == 12 && mode_ == Mode::MakerCars) gt3_step(-7);
                 else if (hit->id == 13 && mode_ == Mode::MakerCars) gt3_step(7);
                 else if ((hit->id == 14 || hit->id == 15) && mode_ == Mode::MakerCars && !list_.empty()) {
@@ -880,10 +926,10 @@ private:
         }
         if (mode_ == Mode::Grid) {
             const int n = int(makers_list_.size());
-            if (m.horizontal()) grid_sel_ = std::clamp(grid_sel_ + m.horizontal(), 0, n - 1);
-            if (m.vertical()) grid_sel_ = std::clamp(grid_sel_ + m.vertical() * 4, 0, n - 1);
-            if (m.pressed(PadButton::L1)) grid_sel_ = std::clamp(grid_sel_ - 16, 0, n - 1);
-            if (m.pressed(PadButton::R1)) grid_sel_ = std::clamp(grid_sel_ + 16, 0, n - 1);
+            if (m.horizontal()) grid_sel_ = std::clamp(grid_sel_ + m.horizontal(), 0, std::max(0, n - 1));
+            if (m.vertical()) grid_sel_ = std::clamp(grid_sel_ + m.vertical() * 4, 0, std::max(0, n - 1));
+            if (m.pressed(PadButton::L1)) grid_sel_ = std::clamp(grid_sel_ - 16, 0, std::max(0, n - 1));
+            if (m.pressed(PadButton::R1)) grid_sel_ = std::clamp(grid_sel_ + 16, 0, std::max(0, n - 1));
             if (m.pressed(PadButton::Cross) && n) open_maker(makers_list_[size_t(grid_sel_)].name);
             return;
         }
@@ -903,7 +949,7 @@ private:
     }
     void render_grid(App& app, Ui& ui) {
         hits_.clear();
-        page_header(app, ui, o_.title, "CAR SELECT");
+        page_header(app, ui, o_.title, side("CAR SELECT"));
         draw_tabs(ui, 0);
         const int cols = 4, rows_shown = 4;
         const float x0 = 16, y0 = 50, cw = (578 - 12) / cols, ch = 64;
@@ -950,7 +996,7 @@ private:
     }
     void render_maker_cars(App& app, Ui& ui) {
         hits_.clear();
-        page_header(app, ui, o_.title, "CAR SELECT");
+        page_header(app, ui, o_.title, side("CAR SELECT"));
         draw_tabs(ui, 0);
         if (list_.empty()) {
             ui.text(20, 60, "No cars here", colors::kDim);

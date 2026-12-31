@@ -80,6 +80,17 @@ language, and the options' Language changes it.
    single race (its start, tires and pages). Gran Turismo 4 sets no skill per driver (Arcade's difficulty only chooses which
    cars race), and no race of the game has a catch-up: the opponents drive as Arcade's do. *Save as...* keeps a race under a
    name (the same name replaces it); saved races follow *Custom race* in the list ({Square} deletes one).
+   *Time of day* draws a race at another hour (Dawn, Morning, Midday, Evening, Sunset, Dusk, Twilight or Night), and *Time
+   speed* lets the clock run while you race, from ten minutes of the day to eight hours in each minute of the race. The
+   cars' lamps and headlights come on after sunset. It is there in a custom race, Arcade's single race and the events of
+   Gran Turismo mode, and in their replays. The courses made for the evening or the night (Special Stage Route 5, Hong Kong,
+   Seattle, Motegi and others) keep their own light, and so do the license tests, the missions and online races. The shadows
+   on the ground are part of the course and do not turn with the sun; they darken with it.
+   *Smarter drivers* gives your opponents another driver than the game's: Easy, Normal, Hard or Professional (Off is the game's
+   own). They learn the course before the race, so the first start with new cars or on a new course takes a while, up to a few
+   minutes with many different cars; the next race with the same ones starts at once. It is there in a custom race, Arcade's
+   single race and Gran Turismo mode's events, not on dirt and snow or in license tests, missions and online races. A race
+   with it cannot be suspended.
 
 ## Controls
 
@@ -728,6 +739,11 @@ ghost_ms = 150           ; contact up to this round trip; 0: always
 tire_wear = 0
 boost = 0                ; 0 none, 1 weak, 2 strong
 max_power = 0            ; PS; 0: no limit
+min_weight = 0           ; kg; 0: no limit
+max_weight = 0           ; kg; 0: no limit
+allowed_drivetrains = 31 ; bit 0 FR, 1 FF, 2 4WD, 3 MR, 4 RR (31: all)
+max_downforce_front = -1 ; as on the car settings page; -1: no limit
+max_downforce_rear = -1
 garage_cars = 1          ; 1 | 0: cars as sold alone
 any_car = 1              ; 1 | 0: each player's favorites alone
 allowed_tires = 8191     ; the tire kinds allowed, bit k for kind k (8191: all thirteen)

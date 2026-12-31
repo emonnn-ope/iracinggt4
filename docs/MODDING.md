@@ -4,6 +4,8 @@ GT4 R-Spec reads every file through a layered file system: **the enabled mods, h
 disc**. A mod can replace a file of the disc or add new ones without touching the disc image. On top of plain file
 replacement, the game reads text files for new cars, makers, wheels, courses and events.
 
+**New to this?** Start with [complete example mods for tracks and cars](MOD_GUIDE.md), ready to copy.
+
 This guide covers everything a mod can do in this game. Many file formats are shared with GT3 Revisited (the shared
 engine, `engine/gt3r`). Where a format is the same, this guide says so and links the shared engine's guide,
 [engine/gt3r/docs/MODDING.md](../engine/gt3r/docs/MODDING.md), for the long details. Everything listed here as new or
@@ -643,6 +645,11 @@ driver is drawn as before. This needs a build made after 1.0.0-rc2.
 
 `driver = left` or `driver = right` seats the figure on that side of a body of your own (`[car] driver_side`, GT3 Revisited's
 key, does the same); the body car's side without it. This needs a build made after 1.1.1.
+
+`driver = center` (or `[car] driver_side = center`; `centre` too) seats the figure in the middle, for a single-seater made
+from a car with its driver on a side. The seat, steering wheel, pedals and gear lever move together, and a co-driver is left
+out. This needs a build made after 1.2.0-rc1: an older one leaves a car with `driver_side = center` out of the game, and
+`driver = center` changes nothing there. A car whose donor is a single-seater needs neither line.
 
 #### Wings and moving parts
 

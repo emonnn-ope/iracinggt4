@@ -105,18 +105,26 @@ std::optional<Bytes> build_course_package(db::SpecDb& db, const std::string& lab
     std::optional<Bytes> text = gt3r::read_host_file(c->file);
     if (!text) return none(error, "its INI file is not read");
     if (text->size() > kMaxIni) return none(error, "its INI file is too large");
+    // (A path out of the mod's folder is no file of it: SpecDb has logged and left out such a picture.)
+    const auto file = [&root](const std::string& path) -> std::optional<Bytes> {
+        try {
+            return gt3r::read_mod_folder_file(root, path);
+        } catch (const FormatError&) {
+            return std::nullopt;
+        }
+    };
     const Named named = named_by(read_ini(*text), label);
     for (const std::string& other : named.courses)
         if (db.mod_course(other)) return none(error, "it takes parts of another mod's course, " + other);
     add(ini_path(label), std::move(*text));
     for (const std::string& path : named.files)
-        if (std::optional<Bytes> d = gt3r::read_mod_folder_file(root, path)) {
+        if (std::optional<Bytes> d = file(path)) {
             if (!gt3r::game::safe_package_path(path)) return none(error, "its file '" + path + "' has a name that cannot be sent");
             add(path, std::move(*d));
         }
     // (A picture that cannot travel stays: the game makes one where it is missing.)
     for (const std::string& path : named.pictures) {
-        std::optional<Bytes> d = gt3r::read_mod_folder_file(root, path);
+        std::optional<Bytes> d = file(path);
         if (!d) continue;
         if (gt3r::game::safe_package_path(path) && good_picture(path, *d)) add(path, std::move(*d));
         else LOG_WARN("Online: mod course %s: its picture %s is not sent (a PNG of at most 2048 x 2048 and 4 MB is)", label.c_str(), path.c_str());

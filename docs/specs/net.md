@@ -565,8 +565,8 @@ game** it announces:
   always a release, tells their players when that release is out and never tells a release's players about a nightly.
 - **The dialog**, drawn by the app over any screen, as the engine's: *Update available* ("GT4 R-Spec x.y.z is
   available. You have a.b.c.") or *Update required to play online* ("Online play needs GT4 R-Spec x.y.z or newer. You
-  have a.b.c. Offline play is not affected."); *Download update* (this platform's package: `gt4r-specii-windows-x64.zip`,
-  `gt4r-specii-linux-x86_64.tar.gz` or `gt4r-specii-android.apk` in place of the page's `{asset}`), *Later*, *Release notes*. At
+  have a.b.c. Offline play is not affected."); *Download update* (this platform's package: `gt4-r-spec-windows-x64.zip`,
+  `gt4-r-spec-linux-x86_64.tar.gz` or `gt4-r-spec-android.apk` in place of the page's `{asset}`), *Later*, *Release notes*. At
   startup it shows once per release over the home screen or the game's title (Arcade's `TopRoot`); Later remembers the
   release.
 - **Enforcement**: every request of our online session to the relay carries the same game tag (`net::name_the_game`: the

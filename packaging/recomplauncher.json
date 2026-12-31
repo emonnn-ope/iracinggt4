@@ -28,7 +28,7 @@
       "gt4r.exe",
       "gt4r.app",
       "bin/gt4r",
-      "gt4r-specii-linux-x86_64.AppImage"
+      "gt4-r-spec-linux-x86_64.AppImage"
     ],
     "args": [
       "{input:game}"

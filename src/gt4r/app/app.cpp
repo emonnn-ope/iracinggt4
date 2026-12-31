@@ -1203,7 +1203,7 @@ SDL_AppResult App::event(const SDL_Event& e) {
         const bool zip = path.size() > 4 && gt3r::to_lower(path.substr(path.size() - 4)) == ".zip";
         if (!zip) request_disc(path);
         // (a mod for the open disc; over a game or a race being played only once that is left)
-        else if (disc_ && !screens_.empty() && !screens_.back()->follows_aspect()) push_dropped_mod(path);
+        else if (disc_ && !screens_.empty() && screens_.back()->takes_dropped_mod()) push_dropped_mod(path);
     }
     if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F12 && !e.key.repeat) screenshot_wanted_ = true;
 #if GT3R_XR

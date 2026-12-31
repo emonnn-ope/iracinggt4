@@ -705,12 +705,12 @@ jobs:
         run: |
           ext=zip; if [ "$RUNNER_OS" = Linux ]; then ext=tar.gz; fi
           if [ "${{ matrix.name }}" = linux-arm64-vr ]; then ext=AppImage; fi
-          asset="gt4r-specii-${{ matrix.name }}.$ext"
+          asset="gt4-r-spec-${{ matrix.name }}.$ext"
           cp "$PKG.$ext" "$asset"
           gh release upload "$RELEASE_TAG" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
           if [ "${{ matrix.name }}" = linux-x86_64 ]; then
-            cp "$PKG.AppImage" gt4r-specii-linux-x86_64.AppImage
-            gh release upload "$RELEASE_TAG" gt4r-specii-linux-x86_64.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+            cp "$PKG.AppImage" gt4-r-spec-linux-x86_64.AppImage
+            gh release upload "$RELEASE_TAG" gt4-r-spec-linux-x86_64.AppImage --clobber --repo "$GITHUB_REPOSITORY"
           fi
       # Other manual runs: an artifact.
       - uses: actions/upload-artifact@v4
@@ -868,8 +868,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp "$PKG.apk" gt4r-specii-android.apk
-          gh release upload "$RELEASE_TAG" gt4r-specii-android.apk --clobber --repo "$GITHUB_REPOSITORY"
+          cp "$PKG.apk" gt4-r-spec-android.apk
+          gh release upload "$RELEASE_TAG" gt4-r-spec-android.apk --clobber --repo "$GITHUB_REPOSITORY"
       # Other manual runs: an artifact.
       - uses: actions/upload-artifact@v4
         if: env.RELEASE_TAG == ''
@@ -1012,8 +1012,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp "$PKG.apk" gt4r-specii-quest.apk
-          gh release upload "$RELEASE_TAG" gt4r-specii-quest.apk --clobber --repo "$GITHUB_REPOSITORY"
+          cp "$PKG.apk" gt4-r-spec-quest.apk
+          gh release upload "$RELEASE_TAG" gt4-r-spec-quest.apk --clobber --repo "$GITHUB_REPOSITORY"
       # Other manual runs: an artifact.
       - uses: actions/upload-artifact@v4
         if: env.RELEASE_TAG == ''
@@ -1052,18 +1052,18 @@ jobs:
           [ -n "$app" ] || { echo "::error::no Release-iphoneos/gt4r.app"; exit 1; }
           echo "version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
           mkdir -p ipa/Payload && cp -R "$app" ipa/Payload/
-          (cd ipa && zip -qry ../gt4r-specii-ios-unsigned.ipa Payload)
-          ls -l gt4r-specii-ios-unsigned.ipa; shasum -a 256 gt4r-specii-ios-unsigned.ipa
+          (cd ipa && zip -qry ../gt4-r-spec-ios-unsigned.ipa Payload)
+          ls -l gt4-r-spec-ios-unsigned.ipa; shasum -a 256 gt4-r-spec-ios-unsigned.ipa
       - name: Upload to the draft release
         if: env.RELEASE_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" gt4r-specii-ios-unsigned.ipa --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" gt4-r-spec-ios-unsigned.ipa --clobber --repo "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@v4
         if: env.RELEASE_TAG == ''
         with:
-          name: gt4r-specii-ios-unsigned
-          path: gt4r-specii-ios-unsigned.ipa
+          name: gt4-r-spec-ios-unsigned
+          path: gt4-r-spec-ios-unsigned.ipa
           if-no-files-found: error
 
   # SHA256SUMS of the files the package jobs uploaded, and (public repository only) their

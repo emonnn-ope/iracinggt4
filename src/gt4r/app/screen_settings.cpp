@@ -1284,9 +1284,29 @@ private:
 
     // --- Mods ---
 
+    // A mod's courses, a reverse one with its forward course (as the course pages list them).
+    static std::vector<const db::SpecDb::ModCourse*> mod_courses(App& app, const gt3r::ModInfo& m) {
+        std::vector<const db::SpecDb::ModCourse*> out;
+        db::SpecDb* sdb = m.active() ? app.db() : nullptr;
+        if (!sdb || sdb->prologue()) return out;
+        for (const db::SpecDb::ModCourse& c : sdb->mod_courses())
+            if (c.mod == m.id && !(c.loaded() && c.label.rfind("r_", 0) == 0 && sdb->mod_course(c.label.substr(2)))) out.push_back(&c);
+        return out;
+    }
+    // Where the game lists a mod's course.
+    static std::string course_place(App& app, const db::SpecDb::ModCourse& c) {
+        if (!c.loaded()) return c.error;
+        std::string page;
+        try {
+            page = CarCatalog::of(app)->course_page(c.label);
+        } catch (const std::exception&) {
+        }
+        return page.empty() ? "Quick race, at the end" : page + ", at the end"; // (after the disc's own)
+    }
     static std::string contents(App& app, const gt3r::ModInfo& m) {
         std::string out;
         const auto add = [&out](const std::string& s) { out += (out.empty() ? "" : ", ") + s; };
+        if (const size_t n = mod_courses(app, m).size()) add(count_text(n, "course", "courses"));
         if (!m.files.empty()) add(count_text(m.files.size(), "file", "files"));
         if (!m.makers.empty()) add(count_text(m.makers.size(), "maker", "makers"));
         if (!m.cars.empty()) add(count_text(m.cars.size(), "car", "cars"));
@@ -1389,6 +1409,10 @@ private:
         mod_huds(app, *m);
         mod_makers(app, *m);
         mod_cars(app, *m);
+        if (const std::vector<const db::SpecDb::ModCourse*> courses = mod_courses(app, *m); !courses.empty()) {
+            rows_.heading(courses.size() == 1 ? "Its course" : "Its courses");
+            for (const db::SpecDb::ModCourse* c : courses) rows_.info(c->name.empty() ? c->label : c->name, course_place(app, *c)).bad = !c->loaded();
+        }
         mod_events(app, *m);
         if (!m->liveries.empty())
             rows_.info("Liveries", count_text(m->liveries.size(), "livery", "liveries") + ", on the color page when you buy the car");

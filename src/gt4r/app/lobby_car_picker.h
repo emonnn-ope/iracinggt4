@@ -33,6 +33,8 @@ public:
     int focus_row() const { return focus_; }   // the row it opens on
     void act(int row, const std::string& verb, int arg);
     void back(); // a list back; done at the first
+    void refresh(); // every frame: the lists again when the cars that may be chosen have changed (CarPickerOptions::refresh)
+    const std::string& remark() const { return o_.remark; }
 
     // The car the row chosen is of (none: "").
     struct Car {
@@ -60,6 +62,7 @@ private:
         int garage = -1;
     };
 
+    void gather();
     void open(Page page, const std::string& what);
     void build(int focus);
     void list_cars(const std::string& what);

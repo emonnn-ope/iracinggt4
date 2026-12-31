@@ -79,6 +79,8 @@ public:
     // Works out more cars' figures (stats()) for about `budget_us`, so that a list of them all opens at once: every frame of a
     // page that may show one. True when all are known.
     bool warm(int budget_us) const;
+    // The course page a course is on ("World Circuits"), as Gran Turismo mode's halls list it, the mods' courses too; "" for one on none.
+    std::string course_page(const std::string& label) const;
     std::string name(const std::string& label) const; // the label itself when the disc has no such car
     const std::vector<Paint>& paints(const std::string& label); // read when first asked; at least one
 
@@ -138,6 +140,10 @@ struct CarPickerOptions {
     std::function<void(int)> garage_chosen;
     // Called every frame while the picker is shown (the page under it does not run then); false closes it without a choice.
     std::function<bool(App&)> keep_open;
+    // Called every frame too: true when the cars that may be chosen have changed (the online lobby's rules), the new `allowed`,
+    // `garage` and `garage_chosen` put into the options it is given. The picker then lists them again.
+    std::function<bool(CarPickerOptions&)> refresh;
+    std::string remark; // a small line on every page of the picker ("": none)
 };
 
 // The menus' configuration for reading the disc's projects without running them (no data folder: nothing is written), in

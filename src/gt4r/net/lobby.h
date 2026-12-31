@@ -33,6 +33,8 @@ namespace gt4r::net {
 constexpr int kMaxLobbyPlayers = gt3r::net::kMaxPlayers;
 constexpr int kTireKinds = 13;         // the tire kinds 0 .. 12 (sim::tire_kind; the words Tire_00 .. Tire_12)
 constexpr u16 kAllTires = (1u << kTireKinds) - 1;
+constexpr u8 kAllDrives = 31; // the drivetrains, bit k for kind k (CarBuilder::Build::drive): FR, FF, 4WD, MR, RR
+constexpr u8 kDriveByEngine = 32; // beside them: FF was chosen by where the engine is, not as FWD (the same cars, another name)
 
 // What the host lets race, ours (the original's LAN battle has no such rules): 0 and true allow everything.
 struct LobbyLimits {
@@ -42,8 +44,18 @@ struct LobbyLimits {
     bool no_nitrous = false;  // nitrous kits off for the race (the setting 0: lobby.cpp's Load); older builds ignore it
     u16 tires = kAllTires;    // the tire kinds a car may race on, front and rear, on a paved course (bit k: kind k)
     int cpu_tire = -1;        // the CPU cars' tire kind, where their car has it (-1: each car's own); older builds ignore it
+    // Of the car as it races, its parts and settings counted. Older builds ignore these four: the host's machine still holds
+    // their cars to them.
+    u16 min_weight = 0, max_weight = 0;             // kg (0: no limit)
+    u8 drives = kAllDrives;                         // the drivetrains allowed
+    std::array<s16, 2> max_downforce{s16(-1), s16(-1)}; // front and rear (-1: no limit)
+    bool more() const { return min_weight || max_weight || drives != kAllDrives || max_downforce[0] >= 0 || max_downforce[1] >= 0; }
     bool operator==(const LobbyLimits&) const = default;
 };
+// What a car's build breaks of the last four ("": nothing). `weight`: kg.
+std::string build_problem(const LobbyLimits& limits, int weight, const CarBuilder::Build& build);
+// The drivetrains of a mask in words: "RWD", "FR or MR", "Any".
+std::string drives_text(u8 drives);
 
 // Why a car may not race by the host's limits, or cannot be built here ("" : it races).
 // `unit`, `unit_name`: the player's unit of power (of PS).
@@ -178,6 +190,7 @@ public:
     // built. For the lobby's View cars page; nothing is sent.
     std::function<float(const CarChoice&)> power_of; // PS with its fraction (the shown figure is rounded in the player's unit)
     std::function<int(const CarChoice&)> weight_of;
+    std::function<CarBuilder::Build(const CarChoice&)> build_of; // its drivetrain and downforce
     std::function<int(const CarChoice&)> top_speed_of; // km/h as raced
     std::function<float(const CarChoice&)> torque_of; // kgf.m as raced
     // Our Spec II disc, by whoever has it (before begin: our record carries it).

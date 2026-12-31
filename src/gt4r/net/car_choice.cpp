@@ -279,6 +279,15 @@ std::array<int, 2> CarBuilder::tires(const CarChoice& c) const {
     return out;
 }
 
+CarBuilder::Build CarBuilder::build(const CarChoice& c) const {
+    Build out;
+    const std::optional<sim::Equipment> eq = raced(c, 0);
+    if (!eq) return out;
+    if (const ByteSpan row = db::part_row(db_, eq->part(sim::Equipment::Drivetrain)); row.size() > 0x10 && row[0x10] < 5) out.drive = row[0x10];
+    out.downforce = {int(eq->b(sim::Equipment::DownforceFront)), int(eq->b(sim::Equipment::DownforceRear))};
+    return out;
+}
+
 std::vector<int> CarBuilder::tire_choices(const CarChoice& c) const {
     std::vector<int> out;
     if (c.garage) {

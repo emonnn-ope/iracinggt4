@@ -87,6 +87,9 @@ public:
     // A file dropped on the window that this screen takes itself (it gets the event); else a .zip is a mod to install and
     // anything else a disc image.
     virtual bool takes_dropped_file(const std::string&) const { return false; }
+    // A .zip dropped on the window is a mod to install, on the Mods page put over this screen: not while the game's menus or a
+    // race are played.
+    virtual bool takes_dropped_mod() const { return true; }
     // The update dialog may open over this screen at startup (app/updates.h): the home screen, the game's title.
     virtual bool update_prompts() const { return false; }
     // The Discord status (app/presence.h): what the player is doing here; false lets the screen below say.

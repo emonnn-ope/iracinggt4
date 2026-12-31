@@ -105,6 +105,15 @@ bool yes(const std::string& v) {
     return l != "no" && l != "0" && l != "off" && l != "false";
 }
 
+// Where a driver sits: -1 left, 0 the middle, 1 right; nullopt for any other word.
+std::optional<int> side_named(const std::string& v) {
+    const std::string l = to_lower(v);
+    if (l == "left") return -1;
+    if (l == "center" || l == "centre") return 0;
+    if (l == "right") return 1;
+    return std::nullopt;
+}
+
 // The tables a car file's values change: their rows the car names are cloned for it. LSD, STEER and BRAKECONTROLLER only
 // for [raw.*] (a car's differential, steering lock and brake balance range).
 constexpr u32 kCloned[] = {u32(PartTable::Brake),       u32(PartTable::Suspension), u32(PartTable::Chassis),   u32(PartTable::RacingModify),
@@ -275,9 +284,8 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                 } else if (key == "fit_body") {
                     d.fit_body = yes(v);
                 } else if (key == "driver_side") {
-                    const std::string side = to_lower(v);
-                    if (side != "left" && side != "right") return fail("[car] driver_side is left or right, not '" + v + "'");
-                    d.car_driver_left = side == "left";
+                    d.car_driver_side = side_named(v);
+                    if (!d.car_driver_side) return fail("[car] driver_side is left, center or right, not '" + v + "'");
                 } else known = false;
             } else if (sn == "body") {
                 if (key == "weight_kg") set_u16(d.weight_kg);
@@ -396,9 +404,8 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                     }
                     if (d.exhausts.empty()) return fail("[model] exhaust: expected 'x y z [dx dy dz]'");
                 } else if (key == "driver") {
-                    // yes / no: the driver figure shown or left out; left / right: shown, on that side.
-                    const std::string how = to_lower(v);
-                    if (how == "left" || how == "right") d.driver = true, d.model_driver_left = how == "left";
+                    // yes / no: the driver figure shown or left out; left / center / right: shown, sitting there.
+                    if (const std::optional<int> side = side_named(v)) d.driver = true, d.model_driver_side = side;
                     else d.driver = yes(v);
                 } else if (key == "wing") {
                     const std::vector<std::string> ws = words(v);
@@ -557,9 +564,9 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
             if (!known) warn("[" + sec.name + "] unknown key '" + key_raw + "'");
         }
     }
-    if (d.driver_left() && d.model_file.empty() && d.model_menu.empty() && d.model_race.empty() && d.model_time[0].empty() &&
+    if (d.driver_side() && d.model_file.empty() && d.model_menu.empty() && d.model_race.empty() && d.model_time[0].empty() &&
         d.model_time[1].empty() && d.model_time[2].empty())
-        warn(std::string(d.model_driver_left ? "[model] driver" : "[car] driver_side") +
+        warn(std::string(d.model_driver_side ? "[model] driver" : "[car] driver_side") +
              ": only a body of the mod's own ([model]) moves the driver; the body car's seat is kept");
     if (!d.paints.empty() && d.model_file.empty() && d.model_menu.empty() && d.model_race.empty() && d.model_time[0].empty() &&
         d.model_time[1].empty() && d.model_time[2].empty()) {

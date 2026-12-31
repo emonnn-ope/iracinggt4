@@ -329,7 +329,9 @@ Setup setup_from_env() {
             for (std::string_view n : gt3r::split(v, ':'))
                 if (i < p.size()) p[i++] = std::clamp(std::atoi(std::string(n).c_str()), -5, 5);
             picture_settings(false).v = picture_settings(true).v = p;
-        } else if (k == "language") s.options["language"] = v; // (the race display's pack and words, as the game's options give them)
+        } else if (k == "time") s.options[race::TimeOfDay::kHourOption] = !v.empty() && std::isdigit(static_cast<unsigned char>(v[0])) ? float(std::atof(v.c_str())) : race::TimeOfDay::time_hour(race::TimeOfDay::time_index(v)); // (an hour, or a time's name)
+        else if (k == "time_speed") s.options[race::TimeOfDay::kSpeedOption] = float(std::atof(v.c_str()));
+        else if (k == "language") s.options["language"] = v; // (the race display's pack and words, as the game's options give them)
         else if (k == "bspec") s.bspec = v != "0";
         else if (k == "pit") s.pit = v != "0";
         else if (k == "mt") s.player.automatic = v == "0";
@@ -5911,6 +5913,7 @@ public:
     }
 
     bool follows_aspect() const override { return race_ != nullptr; } // (Drive's lists are the app's own page)
+    bool takes_dropped_mod() const override { return !follows_aspect(); }
     bool view_fills_narrow() const override { return race_ != nullptr && !quick_; } // (the race's menus: at 4:3 at least)
     bool active_race() const override {
         return race_ && !quick_ && !paused_ && !replay_paused_ && !editor_ && !free_photo_ && !export_ && !results_shown();

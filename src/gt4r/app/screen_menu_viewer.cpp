@@ -144,6 +144,7 @@ public:
     }
 
     bool follows_aspect() const override { return runtime_ || player_; }
+    bool takes_dropped_mod() const override { return !follows_aspect(); }
     bool holds_dynamic_resolution() const override { return true; }
     void on_event(App&, const SDL_Event& e) override {
         if (car_zoom_) car_zoom_->event(e, *runtime_, boxes_, page_x_, page_scale_);

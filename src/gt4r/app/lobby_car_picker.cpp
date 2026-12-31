@@ -46,10 +46,7 @@ std::array<std::string, 6> car_facts(const CarCatalog::Car& car, float ps, float
 
 LobbyCarPicker::LobbyCarPicker(App& app, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen)
     : app_(app), cars_(std::move(cars)), o_(std::move(options)), chosen_(std::move(chosen)) {
-    for (const CarCatalog::Car& c : cars_->cars())
-        if (!o_.allowed || o_.allowed(c)) allowed_.push_back(&c), makers_[c.maker.empty() ? "Other" : c.maker].push_back(&c);
-    for (auto& [name, list] : makers_) maker_names_.push_back(name), std::stable_sort(list.begin(), list.end(), car_less);
-    std::sort(maker_names_.begin(), maker_names_.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
+    gather();
     favorites_ = merged_favorites(app.config(), o_.favorites);
     garage_favorites_ = picker_config_list(app.config(), "favorite_garage");
     for (const std::string& entry : picker_config_list(app.config(), "recent")) {
@@ -61,6 +58,43 @@ LobbyCarPicker::LobbyCarPicker(App& app, std::shared_ptr<CarCatalog> cars, CarPi
     if (o_.garage_chosen) top_.push_back(kGarage);
     for (const char* list : {kFind, kFastest, kRally, kFavorites, kRecent, kEvery}) top_.push_back(list);
     open(Page::Top, "");
+}
+
+// The cars that may be chosen, and their makers.
+void LobbyCarPicker::gather() {
+    allowed_.clear(), makers_.clear(), maker_names_.clear();
+    for (const CarCatalog::Car& c : cars_->cars())
+        if (!o_.allowed || o_.allowed(c)) allowed_.push_back(&c), makers_[c.maker.empty() ? "Other" : c.maker].push_back(&c);
+    for (auto& [name, list] : makers_) maker_names_.push_back(name), std::stable_sort(list.begin(), list.end(), car_less);
+    std::sort(maker_names_.begin(), maker_names_.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
+}
+
+void LobbyCarPicker::refresh() {
+    if (done_ || !o_.refresh) return;
+    // (what the row chosen is of, by the lists as they were)
+    const Page was = stack_.back().page;
+    const int k = at_ - first_car_;
+    const bool car_row = (was == Page::Cars || was == Page::Find) && k >= 0 && size_t(k) < list_.size();
+    const Entry at = car_row ? list_[size_t(k)] : Entry{};
+    const std::string own = at.garage >= 0 ? garage_key(at.garage) : std::string();
+    const std::string maker = was == Page::Makers && size_t(at_) < maker_names_.size() ? maker_names_[size_t(at_)] : std::string();
+    if (!o_.refresh(o_)) return;
+    gather();
+    car_key_ = "?"; // (a garage car's place may be another's now)
+    int focus = at_;
+    // A page of a car or a maker that is out: the one before it.
+    if (was == Page::Colors && o_.allowed && !o_.allowed(*color_car_)) stack_.pop_back(), focus = stack_.back().focus;
+    if (stack_.back().page == Page::Cars && std::find(top_.begin(), top_.end(), stack_.back().what) == top_.end() && !makers_.count(stack_.back().what))
+        stack_.pop_back(), focus = stack_.back().focus;
+    const Page now = stack_.back().page;
+    if (now == Page::Cars) list_cars(stack_.back().what);
+    if (now == Page::Find) find();
+    if (now == was && car_row)
+        for (size_t i = 0; i < list_.size(); ++i)
+            if (list_[i].car == at.car && (at.garage < 0 ? list_[i].garage < 0 : list_[i].garage >= 0 && garage_key(list_[i].garage) == own)) focus = int(i) + first_car_;
+    if (now == was && !maker.empty())
+        if (const auto it = std::find(maker_names_.begin(), maker_names_.end(), maker); it != maker_names_.end()) focus = int(it - maker_names_.begin());
+    build(focus);
 }
 
 std::string LobbyCarPicker::subtitle() const {
@@ -114,21 +148,25 @@ void LobbyCarPicker::build(int focus) {
         return r;
     };
     switch (s.page) {
-    case Page::Top:
+    case Page::Top: {
         title_ = o_.title;
+        const auto listed = [this](const char* list) { return list_cars(list), std::to_string(list_.size()); };
         for (const std::string& what : top_) {
             if (what == kMakers) add(what, std::to_string(maker_names_.size()) + " makers", "The cars of one maker.");
             else if (what == kGarage) add(what, std::to_string(o_.garage.size()), "Gran Turismo mode's cars from your saved game, with their parts and settings.");
             else if (what == kFind) add(what, query_.empty() && !max_power_ && !drive_ && !race_only_ ? "" : "Filters on", "Search by name, sort by speed, filter by power and drivetrain.");
             else if (what == kFastest) add(what, "", "Every car by its estimated top speed.");
             else if (what == kRally) add(what, "", "Rally cars, WRC and Pikes Peak.");
-            else if (what == kFavorites) add(what, std::to_string(favorites_.size() + (o_.garage_chosen ? garage_favorites_.size() : 0)), "The cars you marked with Square.");
-            else if (what == kRecent) add(what, std::to_string(recent_.size()), "The cars you chose lately.");
+            else if (what == kFavorites) add(what, listed(kFavorites), "The cars you marked with Square.");
+            else if (what == kRecent) add(what, listed(kRecent), "The cars you chose lately.");
             else add(what, std::to_string(allowed_.size()), "Every car by name.");
         }
+        list_.clear();
         break;
+    }
     case Page::Makers:
         title_ = "Makers";
+        if (maker_names_.empty()) add("No cars here", "", "", false).enabled = false;
         for (const std::string& name : maker_names_) {
             const std::vector<const CarCatalog::Car*>& list = makers_[name];
             const std::string country = maker_country(list.front()->maker_key);

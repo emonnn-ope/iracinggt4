@@ -14,6 +14,7 @@ namespace gt4r::net {
 namespace {
 
 constexpr u8 kRecordVersion = 1;
+constexpr size_t kBuildRules = 9; // the bytes of the rules on a car's build ('R')
 constexpr size_t kMaxRecord = 1024; // (Session::set_car_info's limit)
 constexpr size_t kLobbyNameMax = 32; // (the lobby list's, relay_directory.cpp)
 constexpr size_t kCourseNameMax = 48;
@@ -26,6 +27,32 @@ bool is_digest(const std::string& s) {
 
 } // namespace
 
+std::string drives_text(u8 drives) {
+    static constexpr const char* kNames[] = {"FR", "FF", "AWD", "MR", "RR"};
+    const bool by_engine = drives & kDriveByEngine;
+    drives &= kAllDrives;
+    if (drives == kAllDrives) return "Any";
+    if (drives == 0b11001) return "RWD";
+    if (drives == 0b00010 && !by_engine) return "FWD";
+    if (drives == 0b11011) return "2WD";
+    std::string out;
+    for (int k = 0; k < 5; ++k)
+        if ((drives >> k) & 1) out += (out.empty() ? "" : " or ") + std::string(kNames[k]);
+    return out.empty() ? "None" : out;
+}
+
+std::string build_problem(const LobbyLimits& limits, int weight, const CarBuilder::Build& build) {
+    const auto kg = [](int v) { return std::to_string(v) + " kg"; };
+    if (limits.min_weight && weight < int(limits.min_weight)) return "the car weighs " + kg(weight) + ": the host asks for " + kg(limits.min_weight) + " or more";
+    if (limits.max_weight && weight > int(limits.max_weight)) return "the car weighs " + kg(weight) + ": the host's limit is " + kg(limits.max_weight);
+    if ((limits.drives & kAllDrives) != kAllDrives && (build.drive < 0 || !((limits.drives >> build.drive) & 1)))
+        return "the host allows " + drives_text(limits.drives) + " cars alone";
+    for (size_t axle = 0; axle < 2; ++axle)
+        if (limits.max_downforce[axle] >= 0 && build.downforce[axle] > limits.max_downforce[axle])
+            return std::string("its ") + (axle ? "rear" : "front") + " downforce is " + std::to_string(build.downforce[axle]) + ": the host's limit is " + std::to_string(limits.max_downforce[axle]);
+    return {};
+}
+
 std::string limits_problem(const CarBuilder& builder, const CarChoice& c, const LobbyLimits& limits, float unit, const std::string& unit_name) {
     if (c.garage && !limits.garage_cars) return "this race is for cars as sold";
     if (const std::string why = builder.problem(c); !why.empty()) return why;
@@ -35,6 +62,8 @@ std::string limits_problem(const CarBuilder& builder, const CarChoice& c, const 
         auto text = [&](float v) { return std::to_string(int(v * unit + 0.5f)) + " " + unit_name; };
         if (ps > int(limits.max_power)) return "the car has " + text(builder.power_ps(c)) + ": the host's limit is " + text(limits.max_power);
     }
+    if (limits.more())
+        if (std::string why = build_problem(limits, limits.min_weight || limits.max_weight ? builder.weight(c) : 0, builder.build(c)); !why.empty()) return why;
     if ((limits.tires & kAllTires) != kAllTires) {
         for (int k : builder.tires(c))
             if (k >= 0 && !((limits.tires >> k) & 1)) return "the host does not allow its tires";
@@ -115,7 +144,11 @@ Bytes encode_member(const Member& m, bool host) {
     // 32 bytes when it can be sent, else u8 0 (a guest's: no name, 0, 0).
     const std::string course_name = host ? clean_chat_text(m.course_name.substr(0, kCourseNameMax)) : std::string();
     const size_t course_size = is_digest(m.course_digest) ? 1 + 32 + 1 + course_name.size() + 4 + 1 + (is_digest(m.course_package) ? 32 : 0) : 0;
-    const size_t name_size = (lobby_name.empty() ? 0 : 2 + lobby_name.size()) + course_size;
+    // The host's rules on a car's build after everything, so that a reader that knows none has read the rest: u8 'R', u8 the size
+    // of what follows, u16 the least and u16 the most weight, u8 the drivetrains, u16 and u16 the most downforce + 1.
+    const bool more_rules = host && m.limits.more();
+    const size_t rules_size = more_rules ? 2 + kBuildRules : 0;
+    const size_t name_size = (lobby_name.empty() ? 0 : 2 + lobby_name.size()) + course_size + rules_size;
     if (!m.chat.empty()) {
         size_t first = m.chat.size() > kChatTail ? m.chat.size() - kChatTail : 0;
         auto ext_size = [&] {
@@ -134,7 +167,7 @@ Bytes encode_member(const Member& m, bool host) {
         }
     }
     if (!lobby_name.empty() && w.data.size() + name_size <= kMaxRecord) w.u8_('L'), w.str(lobby_name);
-    if (course_size && w.data.size() + course_size <= kMaxRecord) {
+    if (course_size && w.data.size() + course_size + rules_size <= kMaxRecord) {
         w.u8_('M');
         const auto digest = [&w](const std::string& s) {
             for (size_t i = 0; i < 64; i += 2) w.u8_(u8(hex_digit(s[i]) << 4 | hex_digit(s[i + 1])));
@@ -144,6 +177,11 @@ Bytes encode_member(const Member& m, bool host) {
         const bool sent = is_digest(m.course_package);
         w.u8_(sent ? 1 : 0);
         if (sent) digest(m.course_package);
+    }
+    if (more_rules) {
+        w.u8_('R'), w.u8_(u8(kBuildRules));
+        w.u16_(m.limits.min_weight), w.u16_(m.limits.max_weight), w.u8_(u8(m.limits.drives & (kAllDrives | kDriveByEngine)));
+        for (const s16 v : m.limits.max_downforce) w.u16_(u16(std::clamp<int>(v, -1, 255) + 1));
     }
     return w.data;
 }
@@ -218,6 +256,13 @@ std::optional<Member> decode_member(ByteSpan data) {
             m.course_name = clean_chat_text(r.str()).substr(0, kCourseNameMax), m.course_size = r.u32_();
             if (r.u8_()) m.course_package = digest();
             if (!r.ok() || !is_digest(m.course_digest)) return std::nullopt;
+        } else if (next == 'R' && (flags & 1)) {
+            const size_t size = r.u8_();
+            if (size < kBuildRules) break;
+            m.limits.min_weight = r.u16_(), m.limits.max_weight = r.u16_();
+            m.limits.drives = u8(r.u8_() & (kAllDrives | kDriveByEngine));
+            for (s16& v : m.limits.max_downforce) v = s16(std::min<int>(r.u16_(), 256) - 1);
+            (void)r.bytes(size - kBuildRules); // (a later build's)
         } else break;
         next = r.ok() && r.remaining() ? r.u8_() : 0;
     }

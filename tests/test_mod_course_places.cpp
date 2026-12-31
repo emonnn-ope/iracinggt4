@@ -9,6 +9,7 @@
 #include "gt4r/formats/course/course_recipe.h"
 #include "gt4r/formats/db/specdb.h"
 #include "gt4r/menu/course_art.h"
+#include "gt4r/menu/save_editor.h"
 #include "gt4r/net/lobby.h"
 #include "gt4r/net/mod_course_id.h"
 #include "gt4r/net/mod_course_package.h"
@@ -240,6 +241,21 @@ TEST(disc_mod_course_places) {
             const std::string at = "GTmodeProject::EventData::";
             CHECK(listed(vm, at + "RealCircuitList", "own_ring") == 1);
             CHECK(listed(vm, at + "CourseEvents", "own_ring") == 1 && listed(vm, at + "CourseEvents", "r_own_ring") == 1 && listed(vm, at + "CourseEvents", "autumn_too") == 1);
+        }
+
+        // The page the Mods page names for each: the one its hall list has it on, its base's without a category.
+        {
+            menu::RuntimeConfig config;
+            config.list = [&vfs](const std::string& dir) { return vfs.list_dir(dir); };
+            menu::SaveEditor editor(read, config);
+            editor.start(menu::GameState{});
+            const auto page = [&](const std::string& label) {
+                for (const menu::SaveEditor::Course& c : editor.courses())
+                    if (c.label == label) return c.page;
+                return std::string("not listed");
+            };
+            CHECK(page("own_ring") == "World Circuits" && page("r_own_ring") == "World Circuits");
+            CHECK(page("autumn_too") == page("autumn") && page("autumn") == "Original Circuits");
         }
 
         // Valencia on a Spec II disc, whose Gran Turismo mode leaves it out: once in each list, the mods' after it, not in the

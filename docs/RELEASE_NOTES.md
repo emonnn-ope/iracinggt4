@@ -167,7 +167,7 @@ More patched versions of Spec II v1.10 now start, offline and online. All are ma
 - **Prize car roulette:** a mod event with two to four prize cars picks one as Gran Turismo 3 does
 - Mod events can have a title and description in each language, and rally events keep their difficulty level
 - Mod makers can have their own brochure pictures at the dealer
-- `driver = left` or `right` chooses the side a mod car's driver sits on
+- `driver = left`, `center` or `right` chooses where a mod car's driver sits. Cars with `driver_side = center`, such as F1 cars, now load
 - Quick race can draw Arcade's opponents on mod courses with a rolling start
 - Faster start with large texture packs that are turned off, and larger sky pictures are accepted
 
